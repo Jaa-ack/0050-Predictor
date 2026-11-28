@@ -13,11 +13,12 @@ from twquant import opening_compare
 from twquant.universe import TRAINING_TICKERS
 
 if __package__:
-    from . import opening_trial_rule as rule
+    from . import opening_trial_rule as rule, opening_membership as membership
     from .audit_opening_delivery import audit_cached
     from .audit_opening_receipts import official_bars
 else:
     import opening_trial_rule as rule
+    import opening_membership as membership
     from audit_opening_delivery import audit_cached
     from audit_opening_receipts import official_bars
 
@@ -82,9 +83,17 @@ def settle(protocol, sha, prior, root, clock_ns=time.time_ns):
     return report
 
 
+def _basket_summary(receipt, protocol):
+    tickers = set(receipt['tickers'])
+    frozen = set(protocol['tickers'])
+    return dict(session=receipt['effective_date'], received_at=receipt['received_at'], posted_at=receipt['posted_at'],
+                count=len(tickers), added=sorted(tickers-frozen), removed=sorted(frozen-tickers),
+                agrees_with_prior_holdings=tickers == set(receipt['holdings']))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=('collect','recover','settle','status'))
+    parser.add_argument('mode', choices=('collect','recover','settle','status','membership'))
     parser.add_argument('--bundle', type=Path, required=True)
     parser.add_argument('--protocol-sha256', required=True)
     parser.add_argument('--root', type=Path, required=True)
@@ -103,8 +112,19 @@ def main(argv=None):
         if args.mode == 'status':
             upcoming = [s for s in protocol['sessions'] if rule.clock_us(date.fromisoformat(s), rule.DECISION)
                         > int(now.timestamp()*1e6)]
+            basket_status = None
+            if upcoming:
+                index = protocol['sessions'].index(upcoming[0])
+                prior = date.fromisoformat(protocol['sessions'][index-1]) if index else args.previous_session
+                if prior:
+                    receipt = membership.for_session(root/'daily-membership', date.fromisoformat(upcoming[0]), prior)
+                    if receipt:
+                        basket_status = _basket_summary(receipt,protocol)
             print(json.dumps(dict(protocol=sha, symbols=len(protocol['tickers']), sessions=len(protocol['sessions']),
-                                  next_decision=upcoming[0] if upcoming else None)))
+                                  next_decision=upcoming[0] if upcoming else None, next_basket=basket_status)))
+        elif args.mode == 'membership':
+            receipt = membership.fetch(root/'daily-membership', protocol['sessions'])
+            print(json.dumps(_basket_summary(receipt,protocol)))
         elif args.mode == 'settle':
             report = settle(protocol, sha, args.previous_session, root)
             print(json.dumps({k:report[k] for k in ('due_sessions','timely_sessions','unavailable_bar_dates')}))

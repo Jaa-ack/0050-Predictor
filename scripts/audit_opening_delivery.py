@@ -8,10 +8,11 @@ import time
 import pandas as pd
 
 if __package__:
-    from . import opening_delivery as delivery
+    from . import opening_delivery as delivery, opening_membership as membership
     from .audit_opening_receipts import read_bars
 else:
     import opening_delivery as delivery
+    import opening_membership as membership
     from audit_opening_receipts import read_bars
 
 from twquant.opening_gap import _metrics, _paired_hits
@@ -34,12 +35,15 @@ def _validate(batch, sha, day, due, symbols):
                 raise ValueError('Prediction includes an ineligible market observation')
 
 
-def assess(protocol, sha, prior, prices, batches, as_of_ns):
+def assess(protocol, sha, prior, prices, batches, as_of_ns, *, rosters=None):
     symbols = protocol['tickers']
     dates = [date.fromisoformat(s) for s in protocol['sessions']]
     if prior >= dates[0]:
         raise ValueError('Expected the trading session preceding the frozen calendar')
-    samples = []
+    samples, basket_rows = [], []
+    changes, unknown_rosters, basket_symbols = {}, [], set()
+    rosters = rosters or {}
+    holdings_differences = {}
     late, missing, future, delays = [], [], [], {}
     timely_sessions = 0
     for day in dates:
@@ -68,18 +72,60 @@ def assess(protocol, sha, prior, prices, batches, as_of_ns):
             actual = opening / prev_close - 1 if opening and prev_close else None
             probability = float(batch['rows'][i]['up']) if timely else float('nan')
             samples.append(dict(ticker=ticker, actual_return=actual, probability_up=probability))
+        roster = rosters.get(iso)
+        if roster is None:
+            unknown_rosters.append(iso)
+            basket_rows.extend(dict(ticker=None,actual_return=None,probability_up=None) for _ in symbols)
+        else:
+            current = set(roster['tickers'])
+            if len(current) != 50 or len(roster['tickers']) != 50:
+                raise ValueError('Daily opening basket requires fifty distinct stocks')
+            if 'holdings' in roster and set(roster['holdings']) != current:
+                holdings_differences[iso] = dict(basket_only=sorted(current-set(roster['holdings'])),
+                                                holdings_only=sorted(set(roster['holdings'])-current))
+            basket_symbols.update(current)
+            if current != set(symbols):
+                changes[iso] = dict(added=sorted(current-set(symbols)), removed=sorted(set(symbols)-current))
+            predicted = {r['ticker']:float(r['up']) for r in batch['rows']} if timely else {}
+            for ticker in sorted(current):
+                opening = prices.get(day, {}).get(ticker, (None,None))[0]
+                close = prices.get(prior, {}).get(ticker, (None,None))[1]
+                basket_rows.append(dict(ticker=ticker,actual_return=opening/close-1 if opening and close else None,
+                                        probability_up=predicted.get(ticker)))
         prior = day
     score = paired = None
     if samples:
         frame = pd.DataFrame(samples)
         score = _metrics(frame, symbols)
         paired = _paired_hits(frame, pd.Series(0., index=frame.index))
+    basket_score = basket_paired = None
+    by_ticker = {}
+    if basket_rows:
+        frame = pd.DataFrame(basket_rows).astype({'actual_return':float, 'probability_up':float})
+        # Unknown stock identities still consume fifty slots. Per-stock metrics cover identified stock-days only.
+        basket_score = _metrics(frame, basket_symbols or symbols)
+        if not basket_symbols:
+            basket_score.update(minimum_stock_accuracy=None, worst_five_accuracy=None, weakest_stocks=[])
+        basket_paired = _paired_hits(frame, pd.Series(0., index=frame.index))
+        answered, known = frame.probability_up.notna(), frame.actual_return.notna()
+        correct = answered & known & frame.probability_up.ge(.5).eq(frame.actual_return.gt(0))
+        counts = frame.assign(expected=1, answered=answered, known=known, correct=correct)
+        by_ticker = counts.groupby('ticker')[['expected','answered','known','correct']].sum().to_dict('index')
+    full_period = len(dates) >= 126 and timely_sessions == len(dates)
+    fixed_pass = bool(full_period and score and score['known'] == score['expected']
+                      and score['minimum_stock_accuracy'] >= .75)
+    current_pass = bool(full_period and not unknown_rosters and basket_score
+                        and basket_score['answered'] == basket_score['known'] == basket_score['expected']
+                        and basket_score['minimum_stock_accuracy'] >= .75)
+    basket = dict(basis='yuanta_0050_in_kind_basket', expected=len(basket_rows), changes=changes,
+                  prior_holdings_differences=holdings_differences, by_ticker=by_ticker,
+                  unverified_slots=len(unknown_rosters)*len(symbols), missing_sessions=unknown_rosters,
+                  score=basket_score, paired_to_not_up=basket_paired, accepted=current_pass)
     return dict(task=protocol['task'], protocol=sha, evidence_kind='private_local_delivery',
                 as_of=datetime.fromtimestamp(as_of_ns / 1e9, timezone.utc).isoformat(), scheduled_sessions=len(dates),
                 due_sessions=len(dates)-len(future), timely_sessions=timely_sessions, missing_sessions=missing,
                 late_sessions=late, pending_sessions=future, receipt_delay_ns=delays, score=score,
-                paired_to_not_up=paired, accepted=bool(score and len(dates) >= 126 and timely_sessions == len(dates)
-                and score['known'] == score['expected'] and score['minimum_stock_accuracy'] >= .75))
+                paired_to_not_up=paired, frozen_grid_accepted=fixed_pass, daily_basket=basket, accepted=current_pass)
 
 
 def audit_cached(protocol, sha, previous_session, bars, ledger, as_of_ns):
@@ -87,7 +133,23 @@ def audit_cached(protocol, sha, previous_session, bars, ledger, as_of_ns):
            if delivery.rule.clock_us(date.fromisoformat(d), delivery.rule.DECISION)*1000 <= as_of_ns]
     prices = {d: read_bars(bars / f'{d:%Y%m%d}.json', d) for d in [previous_session, *due]}
     batches = {str(d): delivery.read_day(ledger, sha, str(d)) for d in due}
-    return assess(protocol, sha, previous_session, prices, batches, as_of_ns)
+    rosters = {}
+    invalid = []
+    prior = previous_session
+    for day in due:
+        try:
+            roster = membership.for_session(ledger.parent/'daily-membership',day,prior)
+        except (ValueError, TypeError, KeyError, OSError):
+            roster = None
+            invalid.append(str(day))
+        if roster is not None:
+            rosters[str(day)] = roster
+        prior = day
+    report = assess(protocol, sha, previous_session, prices, batches, as_of_ns, rosters=rosters)
+    report['daily_basket']['invalid_sessions'] = invalid
+    report['daily_basket']['receipts'] = {d:{k:r[k] for k in ('receipt_sha256','page_sha256','posted_at','received_at','trade_date')}
+                                         for d,r in rosters.items()}
+    return report
 
 
 def main():

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — 2026-11-28 — Per-session opening basket coverage
+
+- Archive dated Yuanta 0050 in-kind baskets and their publication and receipt times. Reconcile upcoming sessions to the frozen protocol and preserve predecision revisions.
+- Score the published basket by ticker for each due session, retaining fifty slots if its receipt is missing. Preserve the original fixed-grid score and prevent its standalone result from passing the daily-coverage gate.
+- Rescore the sealed 126-day holdout after reversing the two published quarterly reviews. Four missing stocks account for 196 unanswered rows, reducing accuracy from 70.29% to 68.06%. Cross-check the 229 affected historical labels against official TWSE opening and prior closing prices.
+- Verified all fifty symbols in the November 30 basket against the frozen roster and November 27 issuer holdings before the first prospective session.
+
 ## Unreleased — 2026-11-28 — Issuer news and disclosure timing
 
 - Compare using auction direction on overnight issuer-event stock-days with using the fixed-ten-selected multisource model or direct trial throughout. Score the same 250 rows under original receipts and reconstructed publication clocks, with a same-day, equal-count switching control.
