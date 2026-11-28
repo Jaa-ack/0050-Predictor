@@ -9,9 +9,10 @@ import sqlite3
 import time
 
 if __package__:
-    from . import opening_trial_rule as rule
+    from . import opening_trial_rule as rule, opening_membership as membership
 else:
     import opening_trial_rule as rule
+    import opening_membership as membership
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS batches (
@@ -98,7 +99,7 @@ def _wait_for(cutoff):
 
 
 def issue(bundle, sha, archives, ledger):
-    protocol = rule.load(bundle)
+    protocol = membership.load_protocol(bundle,rule)
     if rule.digest((bundle / 'protocol.json').read_bytes()) != sha:
         raise ValueError('Wrong pinned protocol')
     armed = now_ns()
@@ -111,21 +112,27 @@ def issue(bundle, sha, archives, ledger):
         if _batch(inbox, sha, iso) is None:
             if not cutoff - 60_000_000_000 <= armed < cutoff:
                 raise ValueError('Arm during the final minute before cutoff')
+            daily = protocol.get('universe_policy') == membership.DAILY
+            prepared = membership.prepare_symbols(protocol,ledger.parent,day) if daily else None
             _wait_for(cutoff)
+            symbols, basket_sha = (membership.confirm_symbols(protocol,ledger.parent,day,prepared)
+                                   if daily else (protocol['tickers'],None))
             path = archives.resolve() / f'{iso}.sqlite'
             if path.is_file():
                 with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)) as archive:
-                    rows = rule.directions(archive, day, protocol['tickers'])
+                    rows = rule.directions(archive, day, symbols)
                 source = 'capture_archive'
             else:
                 rows = [dict(ticker=s, up=False, fallback=True, reference_received_us=None,
-                             trial_exchange_us=None, trial_received_us=None) for s in protocol['tickers']]
+                             trial_exchange_us=None, trial_received_us=None) for s in symbols]
                 source = 'missing_archive'
             sent = now_ns()
             if sent < cutoff:
                 raise ValueError('Publication clock moved backwards')
             batch = dict(evidence_kind='private_local_delivery', protocol=sha, session=iso, cutoff_ns=cutoff,
                          armed_ns=armed, sent_ns=sent, source=source, rows=rows)
+            if daily:
+                batch['basket_receipt_sha256'] = basket_sha
             body = json.dumps(batch, allow_nan=False, separators=(',', ':')).encode()
             with inbox:
                 inbox.execute('INSERT OR IGNORE INTO batches VALUES (?,?,?,?)', (sha, iso, body, rule.digest(body)))

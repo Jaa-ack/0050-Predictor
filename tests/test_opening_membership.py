@@ -46,6 +46,9 @@ def test_issuer_schedule_uses_the_effective_date_and_ignores_late_revisions(tmp_
     issuer.preserve(tmp_path,page(symbols),earlier)
     changed = [*symbols[:-1],'3001']
     issuer.preserve(tmp_path,page(changed),'2026-11-30T00:59:00+00:00')
+    from datetime import datetime
+    assert issuer.for_session(tmp_path,day,date(2026,11,27),
+                              as_of=datetime.fromisoformat('2026-11-27T23:59:59+00:00')) is None
     found = issuer.for_session(tmp_path,day,date(2026,11,27))
     assert found['tickers'] == symbols and found['received_at'] == earlier
     assert found['effective_date'] == str(day) and found['trade_date'] == '2026-11-27'
@@ -129,3 +132,21 @@ def test_transfer_market_factors_require_agreement_among_training_stocks():
     rows.loc[1,'global_return'] = .02
     with pytest.raises(ValueError):
         common_context(rows,['global_return'])
+
+
+def test_prepared_basket_reuses_only_a_matching_receipt_directory(tmp_path, monkeypatch):
+    from scripts import opening_membership as membership
+    day = date(2026,11,30)
+    folder = tmp_path/'daily-membership'/str(day)
+    folder.mkdir(parents=True)
+    calls = []
+    def resolve(protocol, root, day):
+        calls.append(day)
+        return (['3001'],'new') if (folder/'b.json').exists() else (['2330'],'old')
+    monkeypatch.setattr(membership,'session_symbols',resolve)
+    prepared = membership.prepare_symbols({},tmp_path,day)
+    assert membership.confirm_symbols({},tmp_path,day,prepared) == (['2330'],'old')
+    assert len(calls) == 1
+    (folder/'b.json').write_bytes(b'revision')
+    assert membership.confirm_symbols({},tmp_path,day,prepared) == (['3001'],'new')
+    assert len(calls) == 2

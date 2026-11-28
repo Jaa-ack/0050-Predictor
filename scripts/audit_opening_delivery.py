@@ -37,8 +37,9 @@ def _validate(batch, sha, day, due, symbols):
 
 def assess(protocol, sha, prior, prices, batches, as_of_ns, *, rosters=None):
     symbols = protocol['tickers']
+    daily = protocol.get('universe_policy') == membership.DAILY
     dates = [date.fromisoformat(s) for s in protocol['sessions']]
-    if prior >= dates[0]:
+    if prior >= dates[0] or (daily and str(prior) != protocol['previous_session']):
         raise ValueError('Expected the trading session preceding the frozen calendar')
     samples, basket_rows = [], []
     changes, unknown_rosters, basket_symbols = {}, [], set()
@@ -46,6 +47,7 @@ def assess(protocol, sha, prior, prices, batches, as_of_ns, *, rosters=None):
     holdings_differences = {}
     late, missing, future, delays = [], [], [], {}
     timely_sessions = 0
+    invalid_batches = []
     for day in dates:
         iso = str(day)
         due = delivery.rule.clock_us(day, delivery.rule.DECISION) * 1000
@@ -53,9 +55,20 @@ def assess(protocol, sha, prior, prices, batches, as_of_ns, *, rosters=None):
             future.append(iso)
             continue
         batch = batches.get(iso)
+        roster = rosters.get(iso)
         timely = False
         if batch is not None:
-            _validate(batch, sha, day, due, symbols)
+            grid = sorted(roster['tickers']) if daily and roster else symbols
+            if daily:
+                try:
+                    if batch['basket_receipt_sha256'] != (roster['receipt_sha256'] if roster else None):
+                        raise ValueError('Batch used a different daily basket')
+                    _validate(batch,sha,day,due,grid)
+                except (KeyError,TypeError,ValueError):
+                    invalid_batches.append(iso)
+                    batch = None
+            else:
+                _validate(batch,sha,day,due,grid)
         if batch is None or batch['observed_ns'] > as_of_ns:
             missing.append(iso)
         else:
@@ -66,13 +79,13 @@ def assess(protocol, sha, prior, prices, batches, as_of_ns, *, rosters=None):
                 timely_sessions += 1
             else:
                 late.append(iso)
-        for i, ticker in enumerate(symbols):
+        predicted = {r['ticker']:float(r['up']) for r in batch['rows']} if timely else {}
+        for ticker in symbols:
             opening = prices.get(day, {}).get(ticker, (None, None))[0]
             prev_close = prices.get(prior, {}).get(ticker, (None, None))[1]
             actual = opening / prev_close - 1 if opening and prev_close else None
-            probability = float(batch['rows'][i]['up']) if timely else float('nan')
+            probability = predicted.get(ticker,float('nan'))
             samples.append(dict(ticker=ticker, actual_return=actual, probability_up=probability))
-        roster = rosters.get(iso)
         if roster is None:
             unknown_rosters.append(iso)
             basket_rows.extend(dict(ticker=None,actual_return=None,probability_up=None) for _ in symbols)
@@ -86,7 +99,6 @@ def assess(protocol, sha, prior, prices, batches, as_of_ns, *, rosters=None):
             basket_symbols.update(current)
             if current != set(symbols):
                 changes[iso] = dict(added=sorted(current-set(symbols)), removed=sorted(set(symbols)-current))
-            predicted = {r['ticker']:float(r['up']) for r in batch['rows']} if timely else {}
             for ticker in sorted(current):
                 opening = prices.get(day, {}).get(ticker, (None,None))[0]
                 close = prices.get(prior, {}).get(ticker, (None,None))[1]
@@ -112,7 +124,7 @@ def assess(protocol, sha, prior, prices, batches, as_of_ns, *, rosters=None):
         counts = frame.assign(expected=1, answered=answered, known=known, correct=correct)
         by_ticker = counts.groupby('ticker')[['expected','answered','known','correct']].sum().to_dict('index')
     full_period = len(dates) >= 126 and timely_sessions == len(dates)
-    fixed_pass = bool(full_period and score and score['known'] == score['expected']
+    fixed_pass = bool(full_period and score and score['answered'] == score['known'] == score['expected']
                       and score['minimum_stock_accuracy'] >= .75)
     current_pass = bool(full_period and not unknown_rosters and basket_score
                         and basket_score['answered'] == basket_score['known'] == basket_score['expected']
@@ -124,8 +136,10 @@ def assess(protocol, sha, prior, prices, batches, as_of_ns, *, rosters=None):
     return dict(task=protocol['task'], protocol=sha, evidence_kind='private_local_delivery',
                 as_of=datetime.fromtimestamp(as_of_ns / 1e9, timezone.utc).isoformat(), scheduled_sessions=len(dates),
                 due_sessions=len(dates)-len(future), timely_sessions=timely_sessions, missing_sessions=missing,
-                late_sessions=late, pending_sessions=future, receipt_delay_ns=delays, score=score,
-                paired_to_not_up=paired, frozen_grid_accepted=fixed_pass, daily_basket=basket, accepted=current_pass)
+                late_sessions=late, pending_sessions=future, receipt_delay_ns=delays, score=basket_score if daily else score,
+                paired_to_not_up=basket_paired if daily else paired, frozen_grid_accepted=fixed_pass,
+                daily_basket=basket, accepted=current_pass,
+                **(dict(invalid_batch_sessions=invalid_batches, anchor_score=score) if daily else {}))
 
 
 def audit_cached(protocol, sha, previous_session, bars, ledger, as_of_ns):
@@ -160,14 +174,14 @@ def main():
     parser.add_argument('--previous-session', type=date.fromisoformat, required=True)
     parser.add_argument('--workbench', type=Path, help='Private opening capture directory for the latest score')
     args = parser.parse_args()
-    protocol = delivery.rule.load(args.bundle)
+    protocol = membership.load_protocol(args.bundle,delivery.rule)
     sha = delivery.rule.digest((args.bundle / 'protocol.json').read_bytes())
     if sha != args.protocol_sha256:
         parser.error('Wrong pinned opening protocol')
     report = audit_cached(protocol, sha, args.previous_session, args.bars, args.ledger, time.time_ns())
     if args.workbench:
         from twquant.opening_compare import _save
-        _save(args.workbench / 'delivery-audit.json', report)
+        _save(membership.audit_path(args.workbench,protocol,sha), report)
     print(json.dumps(report, ensure_ascii=False, allow_nan=False, indent=2))
 
 

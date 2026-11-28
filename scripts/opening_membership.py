@@ -5,9 +5,9 @@ import os
 from datetime import date, datetime, time, timezone
 from pathlib import Path
 import re
-import requests
+import shutil
 import ssl
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from zoneinfo import ZoneInfo
 
 URL = 'https://www.yuantaetfs.com/tradeInfo/pcf/0050'
@@ -102,6 +102,7 @@ def preserve(root, body, received_at, *, sessions=None):
 
 
 def fetch(root, sessions):
+    import requests
     # Use the host's trusted CA chain when available.
     cafile = ssl.get_default_verify_paths().cafile
     with requests.get(URL, timeout=(8,25), stream=True, verify=cafile or True, allow_redirects=False) as response:
@@ -116,7 +117,7 @@ def fetch(root, sessions):
     return preserve(root, bytes(body), received, sessions=sessions)
 
 
-def for_session(root, day, prior):
+def for_session(root, day, prior, *, as_of=None):
     stop = datetime.combine(day,time(8,59),LOCAL)
     eligible = []
     for path in sorted((root / str(day)).glob('*.json')):
@@ -127,7 +128,7 @@ def for_session(root, day, prior):
         if record['source'] != URL:
             raise ValueError('Unexpected issuer source')
         received = datetime.fromisoformat(record['received_at'])
-        if received >= stop:
+        if received >= stop or (as_of is not None and received > as_of):
             continue
         data = parse(record['html'].encode(),record['received_at'])
         if data['effective_date'] != str(day):
@@ -142,3 +143,112 @@ def for_session(root, day, prior):
         raise ValueError('Conflicting issuer baskets with the same publication time')
     chosen = min(versions, key=lambda v:v[0])[1]
     return chosen if chosen['trade_date'] == str(prior) else None
+
+
+DAILY = 'yuanta_0050_daily_pcf_v1'
+PINNED = ('opening_membership.py','opening_delivery.py','opening_forward.py','audit_opening_delivery.py')
+
+
+def _rule():
+    if __package__:
+        from . import opening_trial_rule
+    else:
+        import opening_trial_rule
+    return opening_trial_rule
+
+
+def freeze_daily(parent, parent_sha, output, prior):
+    rule = _rule()
+    fixed = rule.load(parent)
+    if output.exists():
+        raise FileExistsError(output)
+    now = datetime.now(timezone.utc)
+    first = date.fromisoformat(fixed['sessions'][0])
+    if (rule.digest((parent/'protocol.json').read_bytes()) != parent_sha
+            or first <= now.astimezone(LOCAL).date() or prior >= first):
+        raise ValueError('Expected the pinned future study and its preceding session')
+    files = {name: Path(__file__).with_name(name).read_bytes() for name in PINNED}
+    protocol = dict(fixed,universe_policy=DAILY,parent_sha256=parent_sha,previous_session=str(prior),
+                    frozen_at=now.isoformat(),implementation={k:rule.digest(v) for k,v in files.items()})
+    body = json.dumps(protocol,indent=2,allow_nan=False).encode()
+    output.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+    with TemporaryDirectory(dir=output.parent) as temp:
+        stage = Path(temp)/'study'
+        stage.mkdir(mode=0o700)
+        (stage/'parent').mkdir(mode=0o700)
+        for name in ('protocol.json','protocol.sha256','rule.py'):
+            shutil.copyfile(parent/name,stage/'parent'/name)
+            (stage/'parent'/name).chmod(0o400)
+        for name, data in {**files,'protocol.json':body,'protocol.sha256':rule.digest(body).encode()}.items():
+            (stage/name).write_bytes(data)
+            (stage/name).chmod(0o400)
+        stage.rename(output)
+    return rule.digest(body)
+
+
+def load_protocol(bundle, rule):
+    if not (bundle/'parent').is_dir():
+        fixed = rule.load(bundle)
+        if 'universe_policy' in fixed:
+            raise ValueError('Unexpected membership policy in fixed protocol')
+        return fixed
+    body = (bundle/'protocol.json').read_bytes()
+    doc = json.loads(body)
+    parent = rule.load(bundle/'parent')
+    if (rule.digest(body) != (bundle/'protocol.sha256').read_text() or doc['universe_policy'] != DAILY
+            or doc['parent_sha256'] != rule.digest((bundle/'parent/protocol.json').read_bytes())
+            or any(doc[k] != v for k,v in parent.items() if k != 'frozen_at')
+            or set(doc['implementation']) != set(PINNED)):
+        raise ValueError('Invalid daily membership protocol')
+    for name in PINNED:
+        pinned = doc['implementation'][name]
+        if (rule.digest((bundle/name).read_bytes()) != pinned
+                or rule.digest(Path(__file__).with_name(name).read_bytes()) != pinned):
+            raise ValueError('Use the pinned daily membership implementation')
+    return doc
+
+
+def session_symbols(protocol, root, day, *, as_of=None):
+    if protocol.get('universe_policy') != DAILY:
+        return protocol['tickers'], None
+    index = protocol['sessions'].index(str(day))
+    prior = protocol['sessions'][index-1] if index else protocol['previous_session']
+    receipt = for_session(root/'daily-membership',day,date.fromisoformat(prior),as_of=as_of)
+    if receipt is None:
+        return protocol['tickers'], None
+    return sorted(receipt['tickers']), receipt['receipt_sha256']
+
+
+def _receipt_files(root, day):
+    result = []
+    for path in sorted((root/'daily-membership'/str(day)).glob('*.json')):
+        info = path.stat()
+        result.append((path.name,info.st_dev,info.st_ino,info.st_size,info.st_ctime_ns,info.st_mtime_ns))
+    return result
+
+
+def prepare_symbols(protocol, root, day):
+    # Take the identity before reading. A revision during parsing triggers a fresh read at the cutoff.
+    return _receipt_files(root,day), session_symbols(protocol,root,day)
+
+
+def confirm_symbols(protocol, root, day, prepared):
+    identities, selected = prepared
+    return selected if _receipt_files(root,day) == identities else session_symbols(protocol,root,day)
+
+
+def audit_path(root, protocol, sha):
+    if protocol.get('universe_policy') == DAILY:
+        return root/f'delivery-audit-{sha}.json'
+    return root/'delivery-audit.json'
+
+
+if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser(description='Freeze a separate daily-basket protocol before the first decision')
+    for key in ('parent','out'):
+        parser.add_argument('--'+key,type=Path,required=True)
+    parser.add_argument('--parent-sha256',required=True)
+    parser.add_argument('--previous-session',required=True,type=date.fromisoformat)
+    args = parser.parse_args()
+    print(freeze_daily(args.parent,args.parent_sha256,args.out,args.previous_session))

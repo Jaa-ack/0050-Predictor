@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — 2026-11-29 — Daily constituent coverage for the frozen opening rule
+
+- Freeze a distinct prospective protocol that takes its fifty symbols from the applicable Yuanta basket. Capture, delivery and scoring now follow membership changes under that protocol. The original fixed-roster protocol retains its own identity, ledger rows and scores.
+- Verify basket receipts before the decision, check for revisions at the cutoff and bind the selected receipt to the delivered batch. Score missing or unverifiable daily baskets against all fifty due slots.
+- Verified the first prospective roster for November 30 and measured its local revision check over twenty runs. The 126-session calendar has no due sessions as of November 29. No new schedules were activated.
+
 ## Unreleased — 2026-11-28 — Historical transfer to four former constituents
 
 - Replayed the sealed opening model on the 196 missing stock-days using historical candles and lagged flows. The same pipeline reproduced all 126 sealed 2002 probabilities. Preserved the original 4,288/6,300 score and its 196 missing forecasts.

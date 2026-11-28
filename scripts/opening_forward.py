@@ -27,7 +27,10 @@ TWSE_BARS = 'https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX'
 
 def acquire(mode, protocol, root, now):
     days = tuple(date.fromisoformat(s) for s in protocol['sessions'])
-    return opening_compare.acquire_future(mode, root, days, protocol['tickers'], now)
+    symbols = protocol['tickers']
+    if now.date() in days:
+        symbols,_ = membership.session_symbols(protocol,root,now.date(),as_of=now)
+    return opening_compare.acquire_future(mode, root, days, symbols, now)
 
 
 def fetch_bars(folder, day):
@@ -79,7 +82,7 @@ def settle(protocol, sha, prior, root, clock_ns=time.time_ns):
                 unavailable.append(str(day))
         report = audit_cached(protocol, sha, prior, folder, root/'deliveries.sqlite', clock_ns())
         report['unavailable_bar_dates'] = unavailable
-        opening_compare._save(root/'delivery-audit.json', report)
+        opening_compare._save(membership.audit_path(root,protocol,sha), report)
     return report
 
 
@@ -104,10 +107,13 @@ def main(argv=None):
     os.umask(0o077)
     try:
         bundle, root = args.bundle.resolve(), args.root.resolve()
-        protocol = rule.load(bundle)
+        protocol = membership.load_protocol(bundle,rule)
         sha = rule.digest((bundle/'protocol.json').read_bytes())
         if sha != args.protocol_sha256 or not set(TRAINING_TICKERS) <= set(protocol['tickers']):
             raise ValueError('Invalid opening protocol')
+        if (protocol.get('universe_policy') == membership.DAILY and args.previous_session is not None
+                and str(args.previous_session) != protocol['previous_session']):
+            raise ValueError('Previous session differs from the frozen daily protocol')
         now = opening_compare.capture._now()
         if args.mode == 'status':
             upcoming = [s for s in protocol['sessions'] if rule.clock_us(date.fromisoformat(s), rule.DECISION)
@@ -116,8 +122,11 @@ def main(argv=None):
             if upcoming:
                 index = protocol['sessions'].index(upcoming[0])
                 prior = date.fromisoformat(protocol['sessions'][index-1]) if index else args.previous_session
+                if prior is None and protocol.get('universe_policy') == membership.DAILY:
+                    prior = date.fromisoformat(protocol['previous_session'])
                 if prior:
-                    receipt = membership.for_session(root/'daily-membership', date.fromisoformat(upcoming[0]), prior)
+                    receipt = membership.for_session(root/'daily-membership', date.fromisoformat(upcoming[0]), prior,
+                                                     as_of=now)
                     if receipt:
                         basket_status = _basket_summary(receipt,protocol)
             print(json.dumps(dict(protocol=sha, symbols=len(protocol['tickers']), sessions=len(protocol['sessions']),
