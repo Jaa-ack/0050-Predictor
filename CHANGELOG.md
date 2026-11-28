@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — 2026-11-28 — Historical transfer to four former constituents
+
+- Replayed the sealed opening model on the 196 missing stock-days using historical candles and lagged flows. The same pipeline reproduced all 126 sealed 2002 probabilities. Preserved the original 4,288/6,300 score and its 196 missing forecasts.
+- The separate full-coverage replay scored 4,424/6,300 with a 51.52% minimum for 2207. On the added rows it rescued eleven and lost three against the overnight baseline. Recorded per-source input masking on identical stock-days, missing inputs and retrieval evidence.
+
 ## Unreleased — 2026-11-28 — Per-session opening basket coverage
 
 - Archive dated Yuanta 0050 in-kind baskets and their publication and receipt times. Reconcile upcoming sessions to the frozen protocol and preserve predecision revisions.

@@ -46,7 +46,20 @@ def grids(dates, anchor, reviews):
     return result
 
 
-def run(predictions, members, reviews, store, prior):
+def fill_absent(grid, sealed_index, supplements):
+    keys = ['date','ticker']
+    columns = ['probability_up','control_overnight_sign']
+    original = grid.set_index(keys)
+    extra = supplements.set_index(keys)[columns]
+    absent = original.index.difference(sealed_index)
+    if (not extra.index.is_unique or extra.isna().any().any() or not extra.index.sort_values().equals(absent.sort_values())
+            or not extra.apply(lambda p: p.between(0, 1)).all().all()):
+        raise ValueError('Transfer replay must answer exactly the absent roster rows')
+    original.loc[extra.index,columns] = extra
+    return original.reset_index()
+
+
+def run(predictions, members, reviews, store, prior, supplements=None):
     report = json.loads(predictions.with_name('report.json').read_text())
     if (report['evidence_kind'] != 'historical' or report['task'] != gap.TASK
             or gap._sha(predictions) != report['artifacts']['predictions.parquet']):
@@ -75,9 +88,12 @@ def run(predictions, members, reviews, store, prior):
             if r.Trading_Volume > 0:
                 prices[(pd.Timestamp(r.date),ticker)] = (r.open,r.close)
     source = frame.set_index(['date','ticker'])
-    def score(rosters):
+    def score(rosters, additions=None):
         index = pd.MultiIndex.from_tuples([(d,s) for d in days for s in sorted(rosters[d])],names=['date','ticker'])
         data = source.reindex(index).reset_index()
+        sealed_probabilities = data.probability_up.copy()
+        if additions is not None:
+            data = fill_absent(data, source.index, additions)
         preceding = dict(zip(days,[prior,*days[:-1]],strict=True))
         mismatches = 0
         for i,r in data.loc[data.ticker.isin(receipts)].iterrows():
@@ -89,17 +105,28 @@ def run(predictions, members, reviews, store, prior):
             data.at[i,'actual_return'] = value
         baseline = data.control_overnight_sign
         universe = data.ticker.unique()
-        return dict(score=gap._metrics(data, universe), night=gap._metrics(data.assign(probability_up=baseline),universe),
+        result = dict(score=gap._metrics(data, universe), night=gap._metrics(data.assign(probability_up=baseline),universe),
                     paired_to_night=gap._paired_hits(data,baseline),
                     paired_to_not_up=gap._paired_hits(data,pd.Series(0.,index=data.index)),
                     label_direction_mismatches=mismatches,
                     missing_forecasts=data.loc[data.probability_up.isna()].groupby('ticker').size().to_dict(),
                     missing_by_date={str(d.date()):int(n) for d,n in
                                      data.loc[data.probability_up.isna()].groupby('date').size().items()})
-    return dict(evidence_kind='historical_quarterly_review_reconstruction', timely_issued_sessions=0,
+        if additions is not None:
+            new_labels = additions.set_index(['date','ticker']).actual_return.sort_index()
+            labels = data.set_index(['date','ticker']).actual_return.reindex(new_labels.index)
+            if not (new_labels.notna().equals(labels.notna()) and new_labels.gt(0).equals(labels.gt(0))):
+                raise ValueError('Transfer labels disagree with the scoring source by stock and session')
+            result['paired_to_original'] = gap._paired_hits(data,sealed_probabilities)
+            result['by_ticker'] = {s: gap._metrics(rows,[s]) for s,rows in data.groupby('ticker')}
+        return result
+    result = dict(evidence_kind='historical_quarterly_review_reconstruction', timely_issued_sessions=0,
                 prediction_sha256=gap._sha(predictions), anchor_sha256=latest['snapshot_sha256'], raw_receipts=receipts,
                 sessions=len(days), dates_with_changed_roster=sum(s!=set(latest['tickers']) for s in grid.values()),
                 fixed=score(dict.fromkeys(days,latest['tickers'])), reconstructed=score(grid))
+    if supplements is not None:
+        result['transfer_replay'] = score(grid,supplements)
+    return result
 
 
 def main():

@@ -366,3 +366,30 @@ python3 scripts/opening_delivery.py --bundle "$BUNDLE" --protocol-sha256 "$PROTO
 | 按兩次定審重建 | 4,288（68.06%） | 0%／11.11% | 2,344/3,272 | 1,944/3,028 | 96.89% | 292／232 |
 
 97 個交易日的名單有差異。1301、2207、6919 在 05/05–06/18 各缺 33 次預測，3661 在 05/05–09/18 缺 97 次，共 196 次缺答均計錯。這四檔與 6505 為重建後的跨日最弱五檔。夜盤對照同樣只計原檔已保存的輸出；相對完整的固定答未開高基準，重建模型救回 2,344 筆、改錯 1,084 筆。以 `scripts/research_opening_roster_replay.py --predictions <封存預測parquet> --membership <11/06持股JSON> --prices <FinMind原始日行情快照目錄> --reviews <六月公告快照JSON> <九月公告快照JSON> --previous 2026-05-04` 可重跑，輸出含逐日缺答、來源指紋與兩份名單的分數。
+
+### 四檔舊成分股的獨立補算
+
+11/28 取得四檔及對照股 2002 的 Fugle 原始與還原日線、FinMind 法人及融資券歷史資料。使用前收盤錨點、08:30 特徵快照及原研究的兩交易日籌碼延遲假設；當日開盤只進入答案。共同市場因子沿用封存資料，同日固定十檔間有衝突即停止。所有歷史實收時間皆未經當日封存證實。2002 的 126 日作為流程對照，全部模型欄位在數值容差內一致，預測機率 126/126 一致。沿用原留出的十檔選模結果，四檔舊成分股只參與移轉評估。
+
+| 05/05–11/05 定審重建名單 | 命中／6,300 | 最低單檔 | 最弱五檔平均 | 開高命中 | 未開高命中 | 作答率 | 相對同範圍夜盤救回／改錯 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 原封存作答 | 4,288（68.06%） | 0% | 11.11% | 2,344/3,272 | 1,944/3,028 | 96.89% | 292／232 |
+| 加上四檔事後重播 | 4,424（70.22%） | 51.52% | 55.70% | 2,433/3,272 | 1,991/3,028 | 100% | 303／235 |
+
+跨日最弱五檔依序為 2207（17/33）、6505（70/126）、2891（71/126）、3045（72/126）、2412（73/126）。補算四檔各自命中 1301 25/33、2207 17/33、6919 20/33、3661 74/97。新增 196 筆中，相對同樣補算的夜盤基準救回 11 筆、改錯 3 筆。原封存的 196 筆缺答仍計錯。兩個歷史版本各自保存，均有 0 個實際發報日。
+
+在同一批 196 筆上遮去封存樹模型的美股、價格、其他（法人、融資券及宏觀）、夜盤、量能欄位，分別命中 127、132、134、135、137 筆；完整輸入命中 136 筆。只給各該組則依序命中 124、82、83、90、83 筆。這些是同一模型的輸入敏感度，移轉股分數不參與選模。6919 的 05/05–06/18 共 33 日無可用融資券使用率；06/01 四檔及 07/02 的 3661 無可用金融期夜盤欄位。這些股日全數保留。05/05–11/05 仍缺完整逐日 08:59 前實收名單、試撮及當時的特徵版本。
+
+以模組入口重跑，可從輸出的 `reconstructed` 與 `transfer_replay` 核對兩套分數，`transfer_diagnostics` 含各缺值日期、來源指紋與同股同日對照。
+
+```sh
+archive=artifacts/opening-capture/quarterly-roster-replay-20261128
+transfer=artifacts/opening-capture/roster-transfer-20261128
+python -m scripts.research_opening_roster_transfer \
+  --study artifacts/opening-gap-factor-study-20261126 \
+  --reference artifacts/direction-research-20261108/phase16/reference_inputs/response_lag2.parquet \
+  --calendar artifacts/calendar-audit-20261108/retrospective_sessions.csv \
+  --membership artifacts/current-membership/20261107/membership.json \
+  --prices "$archive/sources" --reviews "$archive/424.json" "$archive/450.json" \
+  --previous 2026-05-04 --sources "$transfer/sources" --candles "$transfer/fugle.parquet"
+```

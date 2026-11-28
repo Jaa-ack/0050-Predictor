@@ -100,3 +100,32 @@ def test_reverse_review_effective_morning_keeps_the_new_constituent_on_change_da
     changed = [(days[1],{'2001'},{'2002'})]
     grid = replay.grids(days, {'2001','2330'}, changed)
     assert grid == {days[0]:{'2002','2330'}, days[1]:{'2001','2330'}}
+
+
+def test_supplement_only_fills_absent_roster_rows_and_preserves_sealed_abstentions():
+    import pandas as pd
+    import pytest
+    from scripts.research_opening_roster_replay import fill_absent
+    date = pd.Timestamp('2026-05-05')
+    grid = pd.DataFrame(dict(date=[date]*3, ticker=['2001','2002','2003'],
+                             probability_up=[.6,None,None], control_overnight_sign=[.75,.25,None]))
+    sealed = pd.MultiIndex.from_frame(grid.iloc[:2][['date','ticker']])
+    new = pd.DataFrame(dict(date=[date],ticker=['2003'],probability_up=[.3],control_overnight_sign=[.25]))
+    result = fill_absent(grid,sealed,new)
+    assert result.probability_up.iloc[0] == .6 and pd.isna(result.probability_up.iloc[1])
+    assert result.probability_up.iloc[2] == .3 and pd.isna(grid.probability_up.iloc[2])
+    for other in ['2001','2002','9999']:
+        with pytest.raises(ValueError):
+            fill_absent(grid,sealed,new.assign(ticker=other))
+
+
+def test_transfer_market_factors_require_agreement_among_training_stocks():
+    import pandas as pd
+    import pytest
+    from scripts.research_opening_roster_transfer import common_context
+    rows = pd.DataFrame(dict(date=pd.to_datetime(['2026-05-04']*3),ticker=['2330','2317','2002'],
+                             global_return=[.03,None,.99]))
+    assert common_context(rows,['global_return']).iloc[0,0] == .03
+    rows.loc[1,'global_return'] = .02
+    with pytest.raises(ValueError):
+        common_context(rows,['global_return'])
