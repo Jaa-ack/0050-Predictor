@@ -75,3 +75,43 @@ def test_source_fetch_keeps_separate_receipts_and_checks_echoed_date_range(tmp_p
     payload['endDate'] = '20261126'
     with pytest.raises(ValueError, match='range'):
         study.fetch(tmp_path, day, day)
+
+
+def test_daily_review_action_scores_include_only_active_members_and_keep_original_gaps():
+    from scripts import research_opening_company_actions as study
+    days = pd.date_range('2026-05-05',periods=2)
+    index = pd.MultiIndex.from_tuples([(days[0],'1001'),(days[0],'1002'),(days[1],'1001'),(days[1],'1003')],
+                                      names=['date','ticker'])
+    frame = pd.DataFrame(index=index).reset_index()
+    frame['decision_ts'] = frame.date.dt.tz_localize('Asia/Taipei') + pd.Timedelta(hours=8,minutes=59)
+    frame['received_at'] = frame.decision_ts+pd.Timedelta(seconds=1)
+    frame['probability_up'] = .9
+    frame['actual_return'] = -.01
+    frame['reference_close'] = frame['exchange_prior'] = 100.
+    frame['auction_basis'] = 98.
+    frame['ceiling'] = 107.
+    sealed = frame.drop(index=1)
+    extra = frame.iloc[[1]]
+    report = study.roster_scores(sealed,extra,index,'decline_1pct')
+    assert report['original_coverage']['reconstruction']['score']['answered'] == 3
+    assert report['original_coverage']['reconstruction']['score']['correct'] == 3
+    assert report['full_transfer']['reconstruction']['score']['correct'] == 4
+    assert report['full_transfer']['recorded_receipts']['score']['correct'] == 0
+    assert report['full_transfer']['reconstruction']['paired'] == dict(rescued=4,added_errors=0)
+    assert report['full_transfer']['reconstruction']['changed_dates'] == 2
+    with pytest.raises(ValueError):
+        study.roster_scores(sealed,frame.iloc[[0]],index,'decline_1pct')
+
+
+def test_table_receipt_must_identify_official_result_and_matching_requested_range():
+    from scripts import research_opening_company_actions as study
+    payload = dict(stat='OK',strDate='20260501',endDate='20260531')
+    params = dict(startDate='20260501',endDate='20260531',response='json')
+    meta = dict(url=study.RESULT_URL,params=params)
+    study.verify_source(meta,payload)
+    study.verify_source(dict(url=study.RESULT_URL+'?startDate=20260501&endDate=20260531&response=json'),payload)
+    for bad in [dict(meta,url='https://invalid.example/results'),
+                dict(meta,params=dict(params,endDate='20260630')),
+                dict(url=study.RESULT_URL+'?startDate=20260501&startDate=20260502&endDate=20260531&response=json')]:
+        with pytest.raises(ValueError):
+            study.verify_source(bad,payload)

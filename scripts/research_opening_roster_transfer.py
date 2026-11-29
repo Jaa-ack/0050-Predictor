@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from threadpoolctl import threadpool_limits
 
-from scripts import research_opening_roster_replay as roster
+from scripts import research_opening_company_actions as actions, research_opening_roster_replay as roster
 from twquant import opening_gap as gap
 from twquant.direction_audit import load_membership_snapshot
 from twquant.features import build_features
@@ -63,7 +63,7 @@ def historical_inputs(reference, calendar, candles, sources, symbols):
         bar_availability='reconstructed_eod', flow_receipt_lag_sessions=2, historical_receipt_verified=False)
 
 
-def run(study, reference, calendar, membership, reviews, previous, prices, candles, sources):
+def run(study, reference, calendar, membership, reviews, previous, prices, candles, sources, action_tables=None):
     predictions = study/'predictions.parquet'
     report = json.loads((study/'report.json').read_bytes())
     if any(gap._sha(study/name) != report['artifacts'][name]
@@ -107,6 +107,16 @@ def run(study, reference, calendar, membership, reviews, previous, prices, candl
     mismatches = dict(zip(model.columns,(~matches).sum(axis=0).tolist(),strict=True))
     control_p = model.predict(check)
     result = roster.run(predictions,membership,changes,SourceStore(prices),previous,rows)
+    if action_tables:
+        action_report = actions.score_study(calendar,reference,predictions,membership,action_tables,
+                                            grid=required,supplements=rows)
+        effects = action_report['review_rosters']
+        for base_arm,adjusted in [('reconstructed','original_coverage'),('transfer_replay','full_transfer')]:
+            expected = result[base_arm]['score']
+            baseline_score = effects[adjusted]['reconstruction']['baseline']
+            if any(expected[k] != baseline_score[k] for k in ('expected','correct','known','answered','recall')):
+                raise ValueError('Corporate-action grid disagrees with original roster evaluation')
+        result['company_actions'] = action_report
     ablations = {}
     for group,columns in gap.BASE_GROUPS.items():
         keep = set(columns)
@@ -133,6 +143,7 @@ def main():
     for name in ('study','reference','calendar','membership','prices','candles','sources'):
         parser.add_argument('--'+name,type=Path,required=True)
     parser.add_argument('--reviews',type=Path,nargs='+',required=True)
+    parser.add_argument('--action-tables',type=Path,nargs='+',help='TWSE ex-rights tables for a matched action comparison')
     parser.add_argument('--previous',type=pd.Timestamp,required=True)
     with threadpool_limits(limits=1):
         result = run(**vars(parser.parse_args()))

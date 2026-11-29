@@ -4,6 +4,7 @@ from datetime import date, datetime, timezone
 import json
 from pathlib import Path
 from tempfile import mkdtemp
+from urllib.parse import parse_qsl, urlsplit
 
 import numpy as np
 import pandas as pd
@@ -14,6 +15,21 @@ from twquant.direction_audit import load_membership_snapshot
 from twquant.universe import DEFAULT_EVALUATION_TICKERS, TRAINING_TICKERS
 
 RESULT_URL = 'https://www.twse.com.tw/rwd/zh/exRight/TWT49U'
+
+
+def verify_source(meta, payload):
+    url = urlsplit(meta['url'])
+    if url._replace(query='').geturl() != RESULT_URL:
+        raise ValueError('Unexpected official ex-rights table source')
+    query = parse_qsl(url.query,strict_parsing=True,keep_blank_values=True)
+    if len(dict(query)) != len(query):
+        raise ValueError('Ambiguous official table range')
+    params = meta.get('params',dict(query))
+    if ((query and dict(query) != params) or set(params) != {'response','startDate','endDate'}
+            or params['response'] != 'json'):
+        raise ValueError('Unexpected official table request')
+    if payload.get('stat') == 'OK' and (payload['strDate'],payload['endDate']) != (params['startDate'],params['endDate']):
+        raise ValueError('Official table dates disagree with the receipt')
 
 
 def fetch(folder, start, end):
@@ -105,35 +121,59 @@ def compare(rows, calibration_dates, holdout_dates, symbols):
     return report
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    commands = parser.add_subparsers(dest='command', required=True)
-    download = commands.add_parser('fetch')
-    for name in ('start', 'end'):
-        download.add_argument('--'+name, type=date.fromisoformat, required=True)
-    download.add_argument('--out', type=Path, required=True)
-    replay = commands.add_parser('score')
-    for name in ('calendar','bars','predictions','membership'):
-        replay.add_argument('--'+name, type=Path, required=True)
-    replay.add_argument('--tables', type=Path, nargs='+', required=True)
-    args = parser.parse_args()
-    if args.command == 'fetch':
-        print(fetch(args.out, args.start, args.end))
-        return
-    symbols = load_membership_snapshot(args.membership)['tickers']
+def roster_scores(sealed, supplements, grid, selected):
+    """Keep both original omissions and after-the-fact transfers on the same daily grid."""
+    keys = ['date','ticker']
+    base = sealed.set_index(keys)
+    extra = supplements.set_index(keys)
+    missing = grid.difference(base.index)
+    if (not grid.is_unique or not base.index.is_unique or not extra.index.is_unique
+            or not extra.index.sort_values().equals(missing.sort_values())):
+        raise ValueError('Action study supplements must exactly match the absent roster stock-days')
+    all_rows = pd.concat([base,extra]).reindex(grid).reset_index()
+    symbols = all_rows.ticker.unique()
+    results = {}
+    for name in ('original_coverage','full_transfer'):
+        rows = all_rows.copy()
+        if name == 'original_coverage':
+            rows.loc[grid.isin(missing),'probability_up'] = np.nan
+        results[name] = {}
+        for variant,strict in [('reconstruction',False),('recorded_receipts',True)]:
+            predictions = directions(rows,strict)
+            policy = rows.assign(probability_up=predictions[selected])
+            changed = policy.loc[predictions.original.notna() & predictions[selected].ne(predictions.original)]
+            correct = (policy.probability_up.notna() & policy.actual_return.notna()
+                       & policy.probability_up.ge(.5).eq(policy.actual_return.gt(0)))
+            hit_rates = correct.groupby(policy.ticker).mean()
+            results[name][variant] = dict(score=gap._metrics(policy,symbols),
+                baseline=gap._metrics(rows.assign(probability_up=predictions.original),symbols),
+                paired=gap._paired_hits(policy,predictions.original),
+                stocks_at_target=int(hit_rates.ge(gap.TARGET).sum()), distinct_stocks=len(hit_rates),
+                changed_dates=changed.date.nunique(), changed_stocks=changed.ticker.nunique(),
+                changed_by_day={day.date().isoformat():sorted(part.ticker) for day,part in changed.groupby('date')})
+    events = all_rows.loc[all_rows.received_at.notna()]
+    results['events'] = dict(stock_days=len(events),sessions=events.date.nunique(),
+        raw_close_matches=int(np.isclose(events.reference_close,events.exchange_prior,atol=1e-6,rtol=0).sum()),
+        timely_stock_days=int(events.received_at.lt(events.decision_ts).sum()),
+        dates=sorted({d.date().isoformat() for d in events.date}))
+    return results
+
+
+def score_study(calendar_path, bars_path, predictions_path, membership_path, tables, *, grid=None, supplements=None):
+    symbols = load_membership_snapshot(membership_path)['tickers']
     if len(symbols) != 50 or not set(TRAINING_TICKERS) <= set(symbols):
         raise ValueError('Expected all 50 constituents and the fixed training universe')
     targets = list(dict.fromkeys([*symbols, *DEFAULT_EVALUATION_TICKERS]))
     cols = ['date','ticker','phase','probability_up','actual_return','decision_ts']
-    predictions = pd.read_parquet(args.predictions, columns=cols)
-    calendar = gap._sessions(pd.read_csv(args.calendar, usecols=['date']).date)
+    predictions = pd.read_parquet(predictions_path, columns=cols)
+    calendar = gap._sessions(pd.read_csv(calendar_path, usecols=['date']).date)
     final = predictions.loc[predictions.phase.eq('final'), 'date']
     holdout = calendar[(calendar >= final.min()) & (calendar <= final.max())]
     previous = calendar[calendar < holdout[0]][-127:]
     if len(holdout) != 126 or len(previous) != 127:
         raise ValueError('Expected the established 126-day calibration and holdout windows')
     dates = previous.append(holdout)
-    bars = pd.read_parquet(args.bars, columns=gap.REQUIRED_COLUMNS)
+    bars = pd.read_parquet(bars_path, columns=gap.REQUIRED_COLUMNS)
     price = gap.build_opening_gap_panel(bars, dates, targets)
     rows = price[['date','ticker','decision_ts','reference_close','actual_return','label_available_at']].merge(
         predictions.drop(columns='phase'), on=['date','ticker','decision_ts'], how='left', suffixes=('','_archive'),
@@ -142,13 +182,18 @@ def main():
     if not np.allclose(rows.loc[present,'actual_return'], rows.loc[present,'actual_return_archive'],
                        rtol=0, atol=1e-10, equal_nan=True):
         raise ValueError('Archived labels disagree with the raw opening and prior close')
+    rows['supplement'] = False
+    if grid is not None:
+        fields = ['date','ticker','decision_ts','reference_close','actual_return','label_available_at','probability_up']
+        rows = pd.concat([rows,supplements[fields].assign(supplement=True)],ignore_index=True)
     observed, covered, sources = [], set(), []
-    for path in args.tables:
+    for path in tables:
         meta = json.loads(path.with_suffix('.meta.json').read_text())
         stamp = pd.Timestamp(meta['received_at'])
         if stamp.tzinfo is None or pd.isna(stamp) or gap._sha(path) != meta['sha256']:
             raise ValueError('Invalid receipt time or stored table digest')
         payload = json.loads(path.read_bytes())
+        verify_source(meta,payload)
         if payload.get('stat') != 'OK':
             sources.append(dict(sha256=meta['sha256'], received_at=stamp.isoformat(), status='unconfirmed'))
             continue
@@ -166,9 +211,33 @@ def main():
         for field in ('exchange_prior','auction_basis','ceiling'):
             rows[field] = np.nan
         rows['received_at'] = pd.Series(pd.NaT, index=rows.index, dtype='datetime64[ns, UTC]')
-    result = compare(rows, previous[1:], holdout, symbols)
+    sealed = rows.loc[~rows.supplement]
+    result = compare(sealed, previous[1:], holdout, symbols)
+    if grid is not None:
+        result['review_rosters'] = roster_scores(sealed.loc[sealed.date.isin(holdout)],rows.loc[rows.supplement],
+                                                grid,result['selected'])
     result.update(source_tables=sources, missing_result_dates=[str(d.date()) for d in dates[1:] if d not in covered],
-                  inputs={k:gap._sha(getattr(args,k)) for k in ('calendar','bars','predictions','membership')})
+                  inputs={k:gap._sha(v) for k,v in dict(calendar=calendar_path,bars=bars_path,
+                          predictions=predictions_path,membership=membership_path).items()})
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest='command', required=True)
+    download = commands.add_parser('fetch')
+    for name in ('start', 'end'):
+        download.add_argument('--'+name, type=date.fromisoformat, required=True)
+    download.add_argument('--out', type=Path, required=True)
+    replay = commands.add_parser('score')
+    for name in ('calendar','bars','predictions','membership'):
+        replay.add_argument('--'+name, type=Path, required=True)
+    replay.add_argument('--tables', type=Path, nargs='+', required=True)
+    args = parser.parse_args()
+    if args.command == 'fetch':
+        print(fetch(args.out, args.start, args.end))
+        return
+    result = score_study(args.calendar,args.bars,args.predictions,args.membership,args.tables)
     print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
 
 

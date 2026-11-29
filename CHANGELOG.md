@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — 2026-11-29 — Ex-rights effects on the reconstructed daily roster
+
+- Replayed the fixed-ten-selected 1% auction-basis threshold on the same 6,300 constituent stock-days with and without the four former-member transfers. The historical adjustment rescued 12 forecasts with no new errors at full coverage. Applying the actual receipt deadline changed none.
+- Verified the origin and date ranges of the official TWSE tables. Matched the published subscription price for the upcoming 2345 rights event to two predecision exchange notices and the timestamped issuer announcement.
+
 ## Unreleased — 2026-11-29 — Opening trial freshness
 
 - Compared five predecision trial-age limits on identical five-session grids. A 60-second window recovered one 2395 forecast without introducing new errors, while shortening the window to five seconds cost thirteen net hits.
