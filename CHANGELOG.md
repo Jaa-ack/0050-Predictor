@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — 2026-11-29 — Previous-close and order-book comparisons
+
+- Checked all 250 predecision WebSocket previous closes from the five capture sessions against official unadjusted TWSE closes. All matched, including the three stock-days without a qualifying trial.
+- Replayed book imbalance at a flat trial, within one equity tick, and without a price-distance filter. The matched alternatives scored 230, 229 and 135 hits against 236 for direct trial. Fixed-ten calibration retained the direct rule.
+
 ## Unreleased — 2026-11-29 — Daily constituent coverage for the frozen opening rule
 
 - Freeze a distinct prospective protocol that takes its fifty symbols from the applicable Yuanta basket. Capture, delivery and scoring now follow membership changes under that protocol. The original fixed-roster protocol retains its own identity, ledger rows and scores.
