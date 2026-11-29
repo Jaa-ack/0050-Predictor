@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — 2026-11-29 — Opening trial freshness
+
+- Compared five predecision trial-age limits on identical five-session grids. A 60-second window recovered one 2395 forecast without introducing new errors, while shortening the window to five seconds cost thirteen net hits.
+- All windows tied on the forty mature fixed-ten calibration rows. Retained the frozen 30-second rule and independently reproduced all 250 of its directions on the capture host.
+
 ## Unreleased — 2026-11-29 — Previous-close and order-book comparisons
 
 - Checked all 250 predecision WebSocket previous closes from the five capture sessions against official unadjusted TWSE closes. All matched, including the three stock-days without a qualifying trial.
