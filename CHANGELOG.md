@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-02 — 08:59 opening research handoff
+
+- Close the research at the frozen 30-second direct-trial rule and document the clean-source handoff with its exact daily-basket protocol.
+- Reconcile the November 30, December 1 and December 2 due dates against official closes and delivery evidence. All 150 stock-day slots remain in the live denominator with zero timely reports.
+- Record the five-session replay, the 126-session historical reconstruction, the held-out source comparisons and the missing evidence required for prospective acceptance.
+
 ## Unreleased — 2026-11-29 — Ex-rights effects on the reconstructed daily roster
 
 - Replayed the fixed-ten-selected 1% auction-basis threshold on the same 6,300 constituent stock-days with and without the four former-member transfers. The historical adjustment rescued 12 forecasts with no new errors at full coverage. Applying the actual receipt deadline changed none.
