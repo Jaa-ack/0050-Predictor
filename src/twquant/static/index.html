@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101a2e">
-  <meta name="description" content="0050 Predict 開盤方向研究、驗證結果與逐筆因子">
-  <title>開盤方向 | 0050 Predict</title>
+  <meta name="description" content="0050 Predict 的開盤方向與盤中變價模型、驗證結果及每日紙上推演">
+  <title>研究工作台 | 0050 Predict</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./assets/opening.css">
   <script type="module" src="./assets/opening.js"></script>
@@ -18,8 +18,9 @@
       <span><strong>0050 Predict</strong><small>台股研究工作台</small></span>
     </a>
     <nav class="nav">
-      <a class="nav-link active" href="#overview"><i class="nav-icon overview-icon" aria-hidden="true"></i>總覽</a>
-      <a class="nav-link" href="#predictions"><i class="nav-icon list-icon" aria-hidden="true"></i>逐筆預測</a>
+      <a class="nav-link active" href="#paper"><i class="nav-icon overview-icon" aria-hidden="true"></i>推演總覽</a>
+      <a class="nav-link" href="#paper-results"><i class="nav-icon list-icon" aria-hidden="true"></i>當日結果</a>
+      <a class="nav-link" href="#overview"><i class="nav-icon archive-icon" aria-hidden="true"></i>開盤研究</a>
       <a class="nav-link" href="#research"><i class="nav-icon archive-icon" aria-hidden="true"></i>日線研究</a>
       <a class="nav-link" href="#architecture"><i class="nav-icon flow-icon" aria-hidden="true"></i>系統架構</a>
     </nav>
@@ -32,10 +33,54 @@
       <div class="header-actions"><span class="time-zone">臺北時間 UTC+8</span><span class="mode-pill" id="mode">連線中</span></div>
     </header>
     <main id="main">
+      <section class="paper-overview" id="paper" aria-labelledby="paper-title">
+        <div class="heading">
+          <div>
+            <h1 id="paper-title">實盤行情紙上推演</h1>
+            <p>三個評分目標 · 每個交易日完整 50 檔 · 2026/12/03 起排定</p>
+          </div>
+          <a class="paper-link" href="#paper-results">查看當日結果</a>
+        </div>
+        <div class="paper-grid">
+          <article class="panel paper-card">
+            <h2>08:59 開盤方向</h2>
+            <p>以 08:58:30 起的最新合格試撮與上一交易日原始收盤比較。08:58:59 截止取件，整批須提前送達，08:59 生效。</p>
+            <p>正式開盤高於前收算開高，平盤列未開高。缺合格試撮或前收時，答未開高。</p>
+          </article>
+          <article class="panel paper-card">
+            <h2>10:00 首次變價</h2>
+            <p>價差反彈模型比較最新成交在最佳買賣價之間的位置，預測下一次成交價變動向上或向下。模型以固定十檔的合成情境校準，缺有效輸入時沿用凍結的共同先驗。</p>
+            <p>同一批方向各以 60 秒與 300 秒結算。保留買賣價差造成的跳動，無變價、缺答與遲報均計錯。</p>
+          </article>
+          <article class="panel paper-card">
+            <h2>資料如何整合</h2>
+            <p>富邦唯讀行情提供試撮、成交與五檔。元大申贖名單核對開盤股池，證交所正式開收盤驗證開盤方向。</p>
+            <p>交易所時間與實收時間分開歸檔。私人 SQLite 保存收件與發報，盤後核對答案、結算及備份。</p>
+          </article>
+        </div>
+        <section class="panel paper-validation" aria-labelledby="paper-validation-title">
+          <header class="panel-heading"><div><h2 id="paper-validation-title">模型驗證紀錄</h2>
+            <p>依資料與目標各自計分。固定十檔用於訓練、校準與選模，其餘股票只供評估。</p></div></header>
+          <div class="table-frame" role="region" tabindex="0" aria-label="各目標的既有驗證成績">
+            <table><thead><tr><th scope="col">證據</th><th scope="col">命中／分母</th><th scope="col">準確率</th><th scope="col">最弱五檔平均</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">開盤直接試撮 · 11/23–27 歷史重播</th><td>236／250</td><td>94.40%</td><td>80.00%</td></tr>
+                <tr><th scope="row">開盤多來源提升樹 · 126 日歷史重建</th><td>4,424／6,300</td><td>70.22%</td><td>55.70%</td></tr>
+                <tr><th scope="row">首次變價 60 秒 · 11/16–20 舊紙上試驗</th><td>30／250</td><td>12.00%</td><td>0.00%</td></tr>
+                <tr><th scope="row">首次變價 300 秒 · 11/16–20 舊紙上試驗</th><td>36／250</td><td>14.40%</td><td>0.00%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="paper-notes">
+            <p>開盤研究曾比較線性、分來源加權與提升樹，使用個股價量、美股及 ADR、期貨夜盤、區域行情、匯率和籌碼。公司行動、財報、法說會與新聞另做消融；正式排程目前使用直接試撮及價差反彈規則。</p>
+            <p>五日試撮重播全數作答，最低單檔 80%；126 日重建最低單檔 51.52%。12/03 起的新協定以實際發報與盤後收件另計。</p>
+          </div>
+        </section>
+      </section>
       <section id="overview" class="overview" aria-labelledby="title">
         <div class="heading">
           <div>
-            <h1 id="title">開盤方向</h1>
+            <h2 id="title" class="paper-research-title">開盤方向研究</h2>
             <p>每日 <strong>08:59</strong> 預測正式開盤是否高於前收</p>
           </div>
           <div class="heading-actions">
@@ -112,6 +157,17 @@
           <button type="button" data-daily-view="sources" aria-pressed="false">資料與操作</button>
         </div>
         <div id="daily-content" aria-live="polite"><p class="empty">等待日線研究資料</p></div>
+      </section>
+      <section class="panel paper-results" id="paper-results" aria-labelledby="paper-results-title">
+        <header class="panel-heading prediction-heading">
+          <div><h2 id="paper-results-title">當日預測結果</h2><p>三個目標的盤後結算及逐檔方向</p></div>
+          <a class="paper-link" href="http://127.0.0.1:8710/" target="_blank" rel="noopener noreferrer">另開私人日報</a>
+        </header>
+        <div class="paper-connect">
+          <p>使用已連線的 Mac 讀取私人日報。瀏覽器若詢問本機連線權限，允許後即可在本頁查看。</p>
+          <button type="button" class="secondary" id="read-paper-day">讀取當日結果</button>
+        </div>
+        <div id="paper-day" aria-live="polite"><p class="empty">尚未讀取私人日報。</p></div>
       </section>
       <footer class="footer"><span>0050 Predict</span><span>固定十檔訓練 · 完整成分股驗證</span></footer>
     </main>

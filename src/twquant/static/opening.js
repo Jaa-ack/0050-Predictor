@@ -18,11 +18,70 @@ const fallbackText = { trial_missing:'截止前試撮缺報 · 使用訓練期�
   repair_unavailable_trial:'修正樣本不足 · 採用試撮方向' };
 const pageSize = 10;
 const app = { view:'week', day:null, page:0, expanded:new Set(), rows:[], request:0, loading:false };
+const paperOrigin = 'https://tw0050-research-lab.jaaack1203.chatgpt.site';
+const paperTargets = { opening:'08:59 開盤方向', '60':'10:00 首次變價 · 60 秒', '300':'10:00 首次變價 · 300 秒' };
+const paperStates = { settled:'已結算', pending:'報告待更新', missing_report:'缺報', late:'遲報',
+  missing_official_answers:'正式答案未齊', unverified_roster:'名單待核對', invalid_report:'待查核',
+  observation_incomplete:'行情待核對', not_scheduled:'未排程' };
 
 async function load(url) {
   const response = await fetch(url, { cache:'no-store' });
   if (!response.ok) throw new Error('資料讀取失敗');
   return response.json();
+}
+
+async function showPaperDay() {
+  const button = $('read-paper-day');
+  const panel = $('paper-day');
+  button.disabled = true;
+  panel.innerHTML = '<p class="empty">正在讀取私人日報。</p>';
+  try {
+    const response = await fetch('http://127.0.0.1:8710/current.json', {
+      mode:'cors', credentials:'omit', cache:'no-store', targetAddressSpace:'loopback',
+      signal:AbortSignal.timeout(8000)
+    });
+    if (!response.ok) throw new Error('私人日報讀取失敗');
+    const {day} = await response.json();
+    if (!day) {
+      panel.innerHTML = '<p class="empty">首個預定交易日尚未到期，沒有實際預測結果。</p>';
+      return;
+    }
+    const openingText = up => up === true ? '開高' : up === false ? '未開高' : '—';
+    const rows = day.results.map(row => {
+      const visible = row.expected > 0 && row.state !== 'pending';
+      return `<tr><th scope="row">${escape(paperTargets[row.target])}</th><td>${escape(paperStates[row.state])}</td>
+        <td>${visible ? `${integer(row.correct)}／${integer(row.expected)}` : '—'}</td>
+        <td>${visible ? `${integer(row.answered)}／${integer(row.expected)}` : '—'}</td></tr>`;
+    }).join('');
+    const stocks = day.forecasts.map(row => {
+      const trade = row.trade_direction === 1 ? '預測上漲' : row.trade_direction === -1 ? '預測下跌' : '—';
+      const notes = trade === '—' ? '' : `${row.trade_timely ? '' : ' · 遲報'}${row.trade_fallback ? ' · 回退' : ''}`;
+      return `<tr><th scope="row">${escape(row.ticker)}</th><td>${openingText(row.opening_up)}</td>
+        <td>${openingText(row.actual_opening_up)}</td><td>${trade}${notes}</td></tr>`;
+    }).join('');
+    panel.innerHTML = `<p class="paper-day-caption">${escape(day.date)} · 實盤紙上推演</p>
+      <div class="table-frame"><table><thead><tr><th>目標</th><th>狀態</th><th>命中</th><th>及時作答</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>${stocks ? `<details class="paper-stocks"><summary>查看逐檔方向</summary>
+      <div class="table-frame"><table><thead><tr><th>代號</th><th>開盤預測</th><th>正式開盤</th><th>10:00 首次變價預測</th></tr></thead>
+      <tbody>${stocks}</tbody></table></div></details>` : '<p class="empty">逐檔方向尚未寫入日報。</p>'}`;
+  } catch {
+    panel.innerHTML = '<p class="empty">私人日報連線未就緒。請確認 SSH 連線及瀏覽器的本機連線權限，或使用「另開私人日報」。</p>';
+  } finally {
+    button.disabled = false;
+  }
+}
+
+if (window.location.origin === paperOrigin) {
+  $('read-paper-day').addEventListener('click', () => void showPaperDay());
+  try {
+    navigator.permissions?.query({name:'loopback-network'}).then(result => {
+      if (result.state === 'granted') void showPaperDay();
+    }).catch(() => {});
+  } catch {
+    // On browsers without the permission API, the user can still request the report.
+  }
+} else {
+  $('read-paper-day').hidden = true;
 }
 
 function evidence() {

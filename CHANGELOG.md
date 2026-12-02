@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-02 — Paper-research results at the existing workbench
+
+- Document the deployed opening rule, first-change model, data pipeline, evaluation windows and measured results on the existing workbench.
+- Add an owner-Site read-only connection to the private daily report through the existing SSH tunnel. Show opening directions and answers and the shared 10:00 direction with distinct 60- and 300-second scores.
+
 ## 2026-12-02 — Prospective paper operations
 
 - Add a separate pinned opening batch with 08:58:59 reception cutoff, original 30-second trial lookback and 08:59 effective time. Require independent receipt before effectiveness and preserve fifty due stock-day slots when absent.
