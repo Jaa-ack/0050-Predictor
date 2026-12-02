@@ -1,5 +1,5 @@
 import { finite, integer, percent } from './state.js';
-import { deliveryStatus, factorInfo, groupNames, openingEvidence, openingRows, stockName } from './opening-state.js';
+import { deliveryStatus, factorInfo, groupNames, openingEvidence, openingRows, openingWindow, stockName } from './opening-state.js';
 import { renderFlow } from './flow.js';
 import { prepareDaily } from './daily.js';
 
@@ -206,6 +206,7 @@ function renderOverview() {
     `<option value="${escape(day.date)}"${day.date === app.day ? ' selected' : ''}>${escape(day.date)}</option>`).join('')
     : '<option value="">尚無交易日</option>';
   $('decision-day').disabled = !active.days.length;
+  $('opening-window').textContent = openingWindow(app.config.mode, active.evidence, active.days);
 }
 
 function renderTrend() {

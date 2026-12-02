@@ -12,6 +12,17 @@ const extraNames = {
 };
 export const stockName = ticker => names[ticker] || extraNames[ticker] || '';
 
+export function openingWindow(mode, evidence, days) {
+  if (!days.length) return '尚無研究日期';
+  const start = days[0].date;
+  const end = days.at(-1).date;
+  const range = start === end ? start : `${start}–${start.slice(0,4) === end.slice(0,4) ? end.slice(5) : end}`;
+  const label = mode === 'snapshot' || evidence === 'synthetic' ? '合成示範' :
+    evidence === 'historical' || evidence === 'chronological_auction_comparison' ||
+    evidence === 'short_chronological_capture_replay' ? '收件重播' : '研究樣本';
+  return `${label} · ${range.replaceAll('-', '/')}`;
+}
+
 export function openingRows(rows, query, result) {
   const term = query.trim().toLowerCase();
   return rows.filter(row => {

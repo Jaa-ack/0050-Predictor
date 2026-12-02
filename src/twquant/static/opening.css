@@ -340,6 +340,10 @@ tbody tr.observation:hover { background: #f9fbff; }
   font-size: .92rem; font-weight: 650; flex-shrink: 0;
 }
 .paper-link:hover { background: #1e35aa; }
+.paper-inline { color: var(--blue-dark); font-weight: 650; text-decoration: underline; }
+.paper-methods { margin-bottom: 24px; }
+.paper-methods td:nth-child(2) { white-space: normal; min-width: 15rem; line-height: 1.6; }
+#opening-window { color: var(--blue-dark); font-weight: 650; }
 .paper-research-title { font-size: clamp(1.6rem, 2.5vw, 2.15rem); }
 .paper-results { margin-top: 24px; }
 .paper-connect { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0 18px 12px; }

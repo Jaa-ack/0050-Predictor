@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-02 — Clarify opening methods and demo dates
+
+- Explain the three auction methods side by side on the same four held-out dates, identifying direct trial as the deployed opening rule.
+- Label the fixed synthetic auction window beside the stock table and link it to the separate daily paper results. Serve concurrent localhost requests with bounded idle sockets.
+
 ## 2026-12-02 — Paper-research results at the existing workbench
 
 - Document the deployed opening rule, first-change model, data pipeline, evaluation windows and measured results on the existing workbench.

@@ -78,10 +78,21 @@
         </section>
       </section>
       <section id="overview" class="overview" aria-labelledby="title">
+        <section class="panel comparison paper-methods" aria-labelledby="paper-methods-title">
+          <header class="panel-heading"><div><h2 id="paper-methods-title">三種開盤方法</h2>
+            <p>同一批 11/24–27、每日 50 檔的歷史留出成績</p></div></header>
+          <div class="table-frame" role="region" aria-label="開盤方法、資料及留出成績" tabindex="0">
+            <table><thead><tr><th scope="col">方法</th><th scope="col">輸入及判定方式</th><th scope="col">命中</th></tr></thead><tbody>
+              <tr><th scope="row">原試撮模型</th><td>用試撮價相對前收的價差、試撮量及五檔買賣量不平衡，擬合正則化邏輯斯迴歸。開高機率超過 50% 判為開高。</td><td>91／200（45.5%）</td></tr>
+              <tr class="active-model"><th scope="row">直接試撮 · 正式發報</th><td>取截止前收到的最新合格試撮價。高於前收判為開高，平盤、低於前收或缺合格訊號均答未開高。</td><td>190／200（95.0%）</td></tr>
+              <tr><th scope="row">試撮＋修正</th><td>從較早、已結算的固定十檔估計正式開盤相對試撮的中位偏差，加回試撮價差後再判方向。這四日與直接試撮命中相同。</td><td>190／200（95.0%）</td></tr>
+            </tbody></table>
+          </div>
+        </section>
         <div class="heading">
           <div>
-            <h2 id="title" class="paper-research-title">開盤方向研究</h2>
-            <p>每日 <strong>08:59</strong> 預測正式開盤是否高於前收</p>
+            <h2 id="title" class="paper-research-title">開盤研究樣本</h2>
+            <p>切換下方研究配方可看逐筆因子。正式發報請到<a class="paper-inline" href="#paper-results">當日預測結果</a>。</p>
           </div>
           <div class="heading-actions">
             <div class="segment" aria-label="開盤模型">
@@ -125,7 +136,7 @@
       </section>
       <section class="panel predictions" id="predictions" aria-labelledby="predictions-title">
         <header class="panel-heading prediction-heading">
-          <div><h2 id="predictions-title">逐筆開盤預測</h2><p id="prediction-context"></p></div>
+          <div><h2 id="predictions-title">逐筆開盤研究樣本</h2><p id="prediction-context"></p><p id="opening-window"></p></div>
           <div class="table-controls">
             <label><span class="visually-hidden">交易日</span><select id="decision-day" aria-label="交易日"></select></label>
             <label><span class="visually-hidden">代號或公司</span><input id="query" type="search" placeholder="搜尋代號或公司" autocomplete="off"></label>

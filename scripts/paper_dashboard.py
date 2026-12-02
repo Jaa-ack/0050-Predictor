@@ -2,7 +2,7 @@
 import argparse
 from datetime import datetime
 from html import escape
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import os
@@ -131,6 +131,8 @@ def serve(opening, intraday, calendar, port):
         return project(opening,intraday,dates,today)
 
     class View(BaseHTTPRequestHandler):
+        timeout = 5
+
         def do_GET(self):
             if self.headers.get('Host') not in (f'127.0.0.1:{port}',f'localhost:{port}'):
                 self.send_error(400)
@@ -164,7 +166,7 @@ def serve(opening, intraday, calendar, port):
         def log_message(self, *_):
             pass
 
-    with HTTPServer(('127.0.0.1',port),View) as server:
+    with ThreadingHTTPServer(('127.0.0.1',port),View) as server:
         server.serve_forever()
 
 

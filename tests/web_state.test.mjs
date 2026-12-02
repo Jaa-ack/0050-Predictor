@@ -123,3 +123,11 @@ test('private delivery status is separate from the synthetic opening preview', a
   assert.equal(deliveryStatus('local', null), '');
   assert.match(deliveryStatus('local', counts), /及時 1／126 日.*到期 3 日.*遲報 1 日.*缺報 1 日/);
 });
+
+test('the opening date caption identifies the synthetic demo window and routes real results', async () => {
+  const { openingWindow } = await import('../src/twquant/static/opening-state.js');
+  const days = [{date:'2026-11-09'}, {date:'2026-11-13'}];
+  assert.equal(openingWindow('snapshot','synthetic',days),'合成示範 · 2026/11/09–11/13');
+  assert.equal(openingWindow('local','chronological_auction_comparison',days),'收件重播 · 2026/11/09–11/13');
+  assert.equal(openingWindow('local','unknown',[]),'尚無研究日期');
+});
