@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-02 — Prospective paper operations
+
+- Add a separate pinned opening batch with 08:58:59 reception cutoff, original 30-second trial lookback and 08:59 effective time. Require independent receipt before effectiveness and preserve fifty due stock-day slots when absent.
+- Prepare bounded opening and first-trade schedules, daily settlement and private archives. Reuse the frozen intraday model and score 60 and 300 seconds independently.
+- Serve daily aggregate results through a read-only loopback dashboard for authenticated SSH forwarding.
+
 ## 2026-12-02 — 08:59 opening research handoff
 
 - Close the research at the frozen 30-second direct-trial rule and document the clean-source handoff with its exact daily-basket protocol.
