@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-02 — Paper results showcase
+
+- Refocus the existing Site on the latest paper results, cumulative accuracy, timely coverage and daily results for the three forecast targets.
+- Serve post-settlement counts from the Site database. Prepare an authenticated, repeatable publisher that transfers only aggregate metrics from the private VM.
+- Replace the browser-to-SSH daily report flow with direct reading from the Site.
+
 ## 2026-12-02 — Clarify opening methods and demo dates
 
 - Explain the three auction methods side by side on the same four held-out dates, identifying direct trial as the deployed opening rule.

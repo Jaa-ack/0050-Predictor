@@ -53,6 +53,18 @@ TimeoutStartSec={timeout}
 '''
 
 
+def build_showcase_units(opening):
+    name = 'site-publish'
+    command = f'-m scripts.publish_paper_site --root {ROOT}'
+    unit = service(name, command, timeout=360)
+    unit = unit.replace('[Service]\n', f'[Service]\nEnvironmentFile={ROOT}/site-publisher.env\n')
+    return {
+        f'twquant-paper-{name}.service': unit,
+        f'twquant-paper-{name}.timer': timer(
+            name, opening, ['18:25:00', '19:10:00', '20:30:00'], persistent=True),
+    }
+
+
 def build_units(opening, intraday, pin):
     for schedule in (opening,intraday):
         if (not schedule or schedule != sorted(set(schedule))

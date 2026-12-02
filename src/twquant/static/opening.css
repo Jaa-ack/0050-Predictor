@@ -330,7 +330,7 @@ tbody tr.observation:hover { background: #f9fbff; }
 .paper-card { padding: 20px; }
 .paper-card:first-child { border-top: 3px solid var(--blue); padding-top: 18px; }
 .paper-card h2, #paper-validation-title, #paper-results-title { font-size: 1.14rem; }
-.paper-card p, .paper-notes p, .paper-connect, .paper-day-caption { color: var(--muted); font-size: .94rem; line-height: 1.6; }
+.paper-card p, .paper-notes p { color: var(--muted); font-size: .94rem; line-height: 1.6; }
 .paper-card p { margin-top: .6rem; }
 .paper-notes { padding: 16px 20px 18px; }
 .paper-notes p+p { margin-top: .6rem; }
@@ -346,9 +346,6 @@ tbody tr.observation:hover { background: #f9fbff; }
 #opening-window { color: var(--blue-dark); font-weight: 650; }
 .paper-research-title { font-size: clamp(1.6rem, 2.5vw, 2.15rem); }
 .paper-results { margin-top: 24px; }
-.paper-connect { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0 18px 12px; }
-.paper-day-caption, .paper-stocks summary { padding: 10px 18px; }
-.paper-stocks summary { cursor: pointer; font-weight: 650; }
 @media (max-width: 950px) {
   .paper-grid { grid-template-columns: 1fr; gap: 10px; }
 }

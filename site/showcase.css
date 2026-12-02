@@ -1,0 +1,54 @@
+:root{color-scheme:light;--paper:#f8f8f2;--card:#fffefa;--ink:#142722;--muted:#475952;--line:#ced7cb;--accent:#12624e;--deep:#133d31;font:16px/1.6 Inter,"PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink)}
+[hidden]{display:none!important}
+a{color:inherit;text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.skip{position:fixed;left:1rem;top:1rem;padding:.5rem;background:white;transform:translateY(-175%);z-index:1}
+.skip:focus{transform:none}
+.wrap{width:min(1120px,calc(100% - 72px));margin-inline:auto}
+.masthead{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:76px;border-bottom:1px solid var(--line)}
+.brand{font-weight:850;font-size:1.2rem;white-space:nowrap;letter-spacing:-.035em}
+.brand span{color:var(--accent)}
+nav{display:flex;gap:clamp(.7rem,3vw,2.2rem);font-size:.92rem;font-weight:650}
+nav a{padding:.6rem 0;white-space:nowrap}
+h1,h2,h3,p,dl,dd{margin:0}
+.intro{display:grid;grid-template-columns:2fr 1fr;align-items:end;gap:clamp(2rem,9vw,8rem);padding:clamp(3rem,8vw,6.4rem) 0 3rem}
+.intro h1{font-size:clamp(2.8rem,7vw,5.7rem);line-height:1.04;letter-spacing:-.067em}
+.intro p{margin-top:1.5rem;color:var(--muted);font-size:clamp(1rem,1.6vw,1.16rem);max-width:29rem}
+.scope{border-top:3px solid var(--accent)}
+.scope>div{display:flex;justify-content:space-between;align-items:baseline;gap:.65rem;border-bottom:1px solid var(--line);padding:.64rem .05rem}
+.scope dt{color:var(--muted);font-size:.875rem}
+.scope dd{font-weight:760;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scope small{font-size:.8rem;color:var(--muted)}
+section[id]{scroll-margin-top:1rem}
+.scoreboard{padding:clamp(1.35rem,4vw,2.4rem);background:var(--deep);color:white;border-radius:13px}
+.section-head{margin-bottom:1.25rem}
+.section-head h2{font-size:clamp(1.45rem,3vw,2.15rem);letter-spacing:-.04em;line-height:1.2}
+.section-head p{margin-top:.45rem;color:var(--muted);font-size:.92rem}
+.scoreboard .section-head p{color:#d7e8df}
+.results-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #739788}
+.result{padding:1rem;min-width:0}
+.result:first-child{padding-left:0}
+.result+.result{border-left:1px solid #739788}
+.result h3{font-size:.92rem;line-height:1.35;color:#e8f2ed;min-height:1.35em}
+.result strong{display:block;font:760 clamp(2rem,5vw,3.5rem)/1.1 Inter,system-ui,sans-serif;letter-spacing:-.06em;font-variant-numeric:tabular-nums;margin:.45rem 0}
+.result span{display:block;line-height:1.5;font-size:.87rem;color:#e1eee7}
+.track,.method{margin:clamp(3rem,7vw,5rem) 0}
+.table-scroll{overflow-x:auto}
+table{background:var(--card);width:100%;border-collapse:collapse;white-space:nowrap}
+caption{text-align:left;color:var(--muted);padding:.3rem 0 .7rem;font-size:.9rem}
+th,td{padding:.78rem 1rem;text-align:left;border-bottom:1px solid var(--line);font-size:.93rem;font-variant-numeric:tabular-nums}
+thead th{background:#e7eee5}
+tbody th{font-weight:640}
+details{margin-top:1rem}
+summary{cursor:pointer;padding:.65rem .15rem;color:var(--accent);font-weight:700}
+.method-steps{border-top:3px solid var(--accent)}
+.method-steps>div{display:grid;grid-template-columns:minmax(5rem,12rem) minmax(0,1fr);gap:1rem;padding:1rem .2rem;border-bottom:1px solid var(--line)}
+.method-steps dt{font-weight:770;font-size:1.1rem}
+.method-steps dd{max-width:47rem;color:var(--muted)}
+.method-steps strong{color:var(--ink)}
+.footer{border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:1rem;padding:1rem 0 2rem;color:var(--muted);font-size:.88rem}
+@media(max-width:750px){.wrap{width:calc(100% - 34px)}.intro{grid-template-columns:1fr;gap:1.7rem}.desktop-break{display:none}.scope{max-width:30rem}.results-grid{grid-template-columns:1fr}.result{padding:.9rem 0!important}.result+.result{border-left:0;border-top:1px solid #739788}.masthead{min-height:62px}.method-steps>div{grid-template-columns:4rem 1fr;gap:.7rem}}
+@media(max-width:390px){.brand{font-size:1rem}nav a{font-size:.82rem}.wrap{width:calc(100% - 24px)}}

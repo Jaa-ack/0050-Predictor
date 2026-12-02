@@ -76,9 +76,9 @@
 
 本機「工作流程」可建立示範、同步來源、研究、開封保留測試、產生影子預測與結算。每次只執行一項工作，結果與錯誤顯示在執行紀錄；任務不會透過網頁接受任意命令或金鑰。`/docs` 提供 API 文件，寫入操作只開放固定任務路由。
 
-線上版本採**合成資料靜態快照**，展示相同圖表並停用執行功能；真正的資料擷取與模型運算需啟動本機 Python。可自行產生安全預覽：
+線上成果頁展示三個紙上推演目標的最新結算、歷日成績、累計準確率和及時作答率。採集、預測及結算在私人主機執行，成果頁接收盤後彙總。 [開啟 0050 Predict 成果頁](https://tw0050-research-lab.jaaack1203.chatgpt.site)
 
-[開啟線上研究工作台](https://tw0050-research-lab.jaaack1203.chatgpt.site)（私人Site，需擁有者帳號登入）。
+如需預覽本機研究工作台，可另行匯出合成快照。
 
 ```bash
 .venv/bin/python -m twquant --root artifacts/demo export-web --out artifacts/web-preview
