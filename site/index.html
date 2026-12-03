@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f8f8f2">
-  <meta name="description" content="0050 成分股的盤前與盤中預測研究。每個交易日用完整股池結算三個方向目標。">
-  <title>0050 Predict · 預測成果</title>
+  <meta name="description" content="0050 盤後開盤方向研究。每天 20:00 對 50 檔成分股預測四個未來交易日的開盤方向。">
+  <title>0050 Predict · 盤後開盤預測</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/showcase.css">
   <script type="module" src="/showcase.js"></script>
@@ -15,120 +15,94 @@
   <header class="masthead wrap">
     <a href="/" class="brand">0050<span> Predict</span></a>
     <nav aria-label="頁面導覽">
-      <a href="#results">最新成果</a>
-      <a href="#track">每日紀錄</a>
+      <a href="#results">最新發報</a>
+      <a href="#research">歷史回測</a>
       <a href="#method">模型架構</a>
     </nav>
   </header>
   <main class="wrap">
     <section class="intro" aria-labelledby="title">
-      <h1 id="title">0050 開盤與盤中預測</h1>
-      <p>50 檔成分股 · 實盤行情紙上推演</p>
+      <h1 id="title">0050 盤後開盤預測</h1>
+      <p>台灣時間 20:00 · 50 檔成分股 · 四個交易日期限</p>
     </section>
 
     <section id="results" class="scoreboard" aria-labelledby="results-title">
       <header class="section-head">
-        <div><h2 id="results-title">最新交易日結算</h2><p id="latest-caption" aria-live="polite">正在讀取盤後結果</p></div>
+        <h2 id="results-title">最新交易日發報</h2>
+        <p id="latest-caption" aria-live="polite">正在讀取發報紀錄</p>
       </header>
       <div class="results-grid" id="latest-results" aria-live="polite">
-        <article class="result" data-target="opening">
-          <h3>08:59 開盤方向</h3>
-          <p>正式開盤價是否高於上一交易日原始收盤價？</p>
+        <article class="result" data-target="1">
+          <h3>T+1 · 隔日</h3><p>下一交易日開盤是否高於 T 日收盤？</p>
           <strong data-score>—</strong><span data-status></span>
         </article>
-        <article class="result" data-target="60">
-          <h3>10:00 · 60 秒</h3>
-          <p>發報後 60 秒內，首次成交價變動會上漲還是下跌？</p>
+        <article class="result" data-target="5">
+          <h3>T+5 · 第 5 日</h3><p>第 5 個交易日開盤是否高於 T 日收盤？</p>
           <strong data-score>—</strong><span data-status></span>
         </article>
-        <article class="result" data-target="300">
-          <h3>10:00 · 300 秒</h3>
-          <p>發報後 300 秒內，首次成交價變動會上漲還是下跌？</p>
+        <article class="result" data-target="10">
+          <h3>T+10 · 第 10 日</h3><p>第 10 個交易日開盤是否高於 T 日收盤？</p>
+          <strong data-score>—</strong><span data-status></span>
+        </article>
+        <article class="result" data-target="30">
+          <h3>T+30 · 第 30 日</h3><p>第 30 個交易日開盤是否高於 T 日收盤？</p>
           <strong data-score>—</strong><span data-status></span>
         </article>
       </div>
     </section>
 
-    <section id="track" class="track" aria-labelledby="track-title">
+    <section id="research" class="track" aria-labelledby="research-title">
       <header class="section-head">
-        <div><h2 id="track-title">每日驗證紀錄</h2><p>每個排定目標每日以 50 筆計分。缺答、遲報、答案缺失與逾時均計未命中。</p></div>
+        <h2 id="research-title">歷史回測</h2>
+        <p>2026/03/23–09/21 · 126 個發報日 · 每期限 6,300 筆</p>
       </header>
-      <div class="table-scroll" role="region" aria-label="累計驗證結果" tabindex="0">
-        <table id="totals">
-          <caption>累計表現</caption>
-          <thead><tr><th scope="col">預測目標</th><th scope="col">交易日</th><th scope="col">命中／應答</th><th scope="col">準確率</th><th scope="col">及時作答率</th></tr></thead>
-          <tbody><tr><td colspan="5">—</td></tr></tbody>
+      <div class="table-scroll" role="region" aria-label="歷史方向比較" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">期限</th><th scope="col">固定答上漲</th><th scope="col">固定門檻模型</th><th scope="col">雙向門檻模型</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">T+1</th><td>56.30%</td><td>56.27%</td><td class="highlight">57.22%</td></tr>
+            <tr><th scope="row">T+5</th><td>58.54%</td><td>58.44%</td><td>54.89%</td></tr>
+            <tr><th scope="row">T+10</th><td>63.51%</td><td>63.51%</td><td>59.63%</td></tr>
+            <tr><th scope="row">T+30</th><td>67.97%</td><td>67.97%</td><td>54.60%</td></tr>
+          </tbody>
         </table>
       </div>
-      <details id="history" hidden>
-        <summary>查看歷日成績</summary>
-        <div class="table-scroll" role="region" aria-label="逐日驗證結果" tabindex="0">
-          <table><thead><tr><th scope="col">交易日</th><th scope="col">08:59 開盤方向</th><th scope="col">10:00 · 60 秒</th><th scope="col">10:00 · 300 秒</th></tr></thead>
-          <tbody id="daily"></tbody></table>
-        </div>
-      </details>
+      <p class="table-note">隔日雙向模型多中 58 筆。10、30 日的固定門檻模型在這段期間全部答上漲。四期限均待未來發報驗證。</p>
     </section>
 
     <section id="method" class="method" aria-labelledby="method-title">
       <header class="section-head">
         <h2 id="method-title">模型架構</h2>
-        <p>價格旁的係數表示它在判斷公式中的影響。</p>
+        <p>T 是發報日。四個期限皆以 T 日原始收盤價為比較基準。</p>
       </header>
-
-      <figure class="flow opening-flow" aria-labelledby="opening-flow-title">
-        <figcaption class="flow-head">
-          <h3 id="opening-flow-title"><time>08:59</time> 直接試撮</h3>
-          <span>固定價格比較</span>
-        </figcaption>
+      <figure class="flow" aria-labelledby="flow-title">
+        <figcaption class="flow-head"><h3 id="flow-title">資料到結算</h3></figcaption>
         <ol class="flow-path">
-          <li>
-            <h4>資料</h4>
-            <dl class="flow-weights">
-              <div><dt>富邦盤前試撮價</dt><dd>+1</dd></div>
-              <div><dt>富邦原始前收</dt><dd>−1</dd></div>
-            </dl>
-            <p>取 08:58:30 起的最新合格試撮，08:58:59 截止收件。</p>
-            <p>元大申贖名單核對每日股池。</p>
-          </li>
-          <li>
-            <h4>方向規則</h4>
-            <p class="formula">試撮價 − 原始前收</p>
-            <p>價差大於 0 判開高。價差小於等於 0 或缺有效輸入，判未開高。</p>
-          </li>
-          <li>
-            <h4>發報與驗證</h4>
-            <p>提前送達，08:59 生效。以證交所正式開盤價及原始前收驗證。</p>
-          </li>
+          <li><h4>資料收件</h4><p>當日價量、趨勢與波動，搭配截止前可核對的美股、臺指夜盤、匯率與法人籌碼。</p>
+            <p>元大清單界定 T 日的 50 檔股池。</p></li>
+          <li><h4>四期限模型</h4><p>固定十檔訓練與校準。隔日由分來源模型加權；第 5、10、30 日各用歷史留出的凍結配方。</p>
+            <p class="formula">已收特徵 → 上漲機率 → 方向</p></li>
+          <li><h4>到期結算</h4><p>依交易所日曆取得目標日的正式開盤價。高於 T 日原始收盤判上漲，平盤列未上漲。</p>
+            <p>缺報、遲報和缺答案保留在分母。</p></li>
         </ol>
       </figure>
+    </section>
 
-      <figure class="flow trade-flow" aria-labelledby="trade-flow-title">
-        <figcaption class="flow-head">
-          <h3 id="trade-flow-title"><time>10:00</time> 買賣價差反彈</h3>
-          <span>固定中點比較</span>
-        </figcaption>
-        <ol class="flow-path">
-          <li>
-            <h4>資料</h4>
-            <dl class="flow-weights">
-              <div><dt>富邦最新成交價</dt><dd>+1</dd></div>
-              <div><dt>富邦最佳買價（買一）</dt><dd>−0.5</dd></div>
-              <div><dt>富邦最佳賣價（賣一）</dt><dd>−0.5</dd></div>
-            </dl>
-            <p>截至 10:00 實收，採用最近 60 秒的有效成交與報價。</p>
-          </li>
-          <li>
-            <h4>方向規則</h4>
-            <p class="formula">成交價 − (買一 + 賣一) ÷ 2</p>
-            <p>除以半個買賣價差並四捨五入至小數第 12 位。結果小於 0 判上漲，其餘判下跌。</p>
-            <p>輸入缺失或失效時，使用固定十檔合成校準的上漲先驗 50.68%，判上漲。</p>
-          </li>
-          <li>
-            <h4>發報與驗證</h4>
-            <p>10:00 發出同一批方向。發報後以富邦成交序列分別結算 60 秒、300 秒。</p>
-          </li>
-        </ol>
-      </figure>
+    <section id="track" class="track" aria-labelledby="track-title">
+      <header class="section-head"><h2 id="track-title">實際發報驗證</h2><p>各期限獨立累計已到期的批次。</p></header>
+      <div class="table-scroll" role="region" aria-label="累計發報驗證" tabindex="0">
+        <table id="totals">
+          <thead><tr><th scope="col">期限</th><th scope="col">已到期批次</th><th scope="col">命中／應答</th><th scope="col">準確率</th><th scope="col">及時作答率</th></tr></thead>
+          <tbody><tr><td colspan="5">尚無已到期批次</td></tr></tbody>
+        </table>
+      </div>
+      <details id="history" hidden>
+        <summary>查看歷日發報</summary>
+        <div class="table-scroll" role="region" aria-label="歷日發報" tabindex="0">
+          <table><thead><tr><th scope="col">發報日</th><th scope="col">T+1</th><th scope="col">T+5</th><th scope="col">T+10</th><th scope="col">T+30</th></tr></thead>
+          <tbody id="daily"></tbody></table>
+        </div>
+      </details>
     </section>
   </main>
 </body>

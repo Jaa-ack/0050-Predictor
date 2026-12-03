@@ -1,4 +1,4 @@
-# 08:59 開盤方向研究
+# 0050 開盤方向研究
 
 ## 2026/12/03 盤後多期限開盤方向回測
 
@@ -105,6 +105,8 @@ LOKY_MAX_CPU_COUNT=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
 
 ## 2026/12/02 封版成果
 
+以下保留為 08:59 直接試撮的歷史研究。
+
 每個交易日於台灣時間 08:59 對當日 50 檔判斷正式開盤價是否高於上一交易日原始收盤。平盤列未開高，缺答、遲報、低信心與缺正式答案均保留在應評分母。封版採最後 30 秒內、截止前已收到的最新合格試撮，與截止前收到的前收比較。缺合格試撮或前收時答未開高。逐日協定使用元大申贖清單並核對前一交易日持股，發報批次綁定名單收件指紋。固定十檔承擔全部訓練、校準與選模；其餘股票只供評估。
 
 | 證據與版本 | 命中／總數 | 最低單檔／最弱五檔平均 | 開高命中 | 未開高命中 | 作答率 | 相對基準救回／改錯 |
@@ -128,7 +130,7 @@ LOKY_MAX_CPU_COUNT=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
 python3 -m venv .venv
 .venv/bin/python -m pip install -e '.[dev]'
 .venv/bin/python -m twquant --root artifacts/demo demo
-.venv/bin/python -m twquant --root artifacts/demo serve --port 8000
+.venv/bin/python -m twquant --root artifacts/demo serve-archive --port 8000
 ```
 
 在瀏覽器開啟 <http://127.0.0.1:8000> 可看合成示範。使用原私人工作區時，可在 `serve` 明確傳入 `--opening-study artifacts/opening-gap-factor-study-20261126 --opening-capture artifacts/opening-capture`，讀取歷史與實際發報的資料。以相同程式核對封存協定及其剩餘日期：

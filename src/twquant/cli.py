@@ -238,7 +238,10 @@ def parser():
     compare.add_argument('--right',choices=['finmind','fugle','fubon'],required=True)
     c = subs.add_parser("calendar", help="匯入已核實的交易所開休市日曆供盤前預測使用")
     c.add_argument("--csv", type=Path, required=True)
-    web = subs.add_parser("serve", help="啟動本機研究工作台與固定任務操作")
+    current = subs.add_parser("serve", help="啟動本機四期限開盤成果頁")
+    current.add_argument("--port", type=int, default=8000)
+    current.add_argument("--site-dir", type=Path, default=Path("site"))
+    web = subs.add_parser("serve-archive", help="開啟既有研究封存工作台")
     web.add_argument("--port", type=int, default=8000)
     web.add_argument('--opening-study', type=Path, help='本機 08:59 歷史模型研究目錄')
     web.add_argument('--opening-capture', type=Path, help='本機的私人試撮收件及期末評估目錄')
@@ -626,6 +629,12 @@ def execute(args):
             report = None
         return dict(root=str(root.resolve()), report=report, monitoring=ledger_for(root).monitoring())
     if args.command == "serve":
+        import uvicorn
+        from .horizon_web import create_horizon_app
+        uvicorn.run(create_horizon_app(args.root or Path('artifacts/opening-paper'),args.site_dir),
+                    host='127.0.0.1',port=args.port)
+        return None
+    if args.command == "serve-archive":
         import uvicorn
         from .api import create_app
         workspaces={'demo':Path('artifacts/demo'),'real':Path('artifacts/real')}

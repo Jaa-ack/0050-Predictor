@@ -1,7 +1,6 @@
-const CELLS = ['date','target','state','expected','correct','answered','known'];
-const TARGETS = new Set(['opening','60','300']);
-const STATES = new Set(['settled','missing_report','late','observation_incomplete',
-  'unverified_roster','missing_official_answers','invalid_report']);
+const CELLS = ['date','target','target_date','matured','state','expected','correct','answered','known'];
+const TARGETS = new Set(['1','5','10','30']);
+const STATES = new Set(['pending','settled','missing_report','late','incomplete']);
 const encode = new TextEncoder();
 const secure = {
   'Cache-Control':'no-store',
@@ -23,15 +22,21 @@ function validDate(value) {
 }
 
 export function parseBatch(batch, today) {
-  if (batch?.version !== 1 || Object.keys(batch).length !== 2 ||
+  if (batch?.version !== 2 || Object.keys(batch).length !== 2 ||
       !Array.isArray(batch.results) || batch.results.length > 20) throw new Error('invalid_batch');
   const seen = new Set();
   for (const row of batch.results) {
     if (!row || Object.keys(row).length !== CELLS.length || !CELLS.every(k => Object.hasOwn(row,k)) ||
         !validDate(row.date) || row.date < '2026-12-03' || row.date > today ||
+        !validDate(row.target_date) || row.target_date <= row.date || typeof row.matured !== 'boolean' ||
         !TARGETS.has(row.target) || !STATES.has(row.state) || row.expected !== 50 ||
         !['correct','answered','known'].every(k => Number.isInteger(row[k]) && row[k] >= 0 && row[k] <= 50) ||
         row.correct > Math.min(row.answered,row.known) ||
+        (row.matured && row.target_date > today) ||
+        (!row.matured && (row.correct !== 0 || row.known !== 0)) ||
+        (row.state === 'pending' && row.matured) ||
+        (['settled','incomplete'].includes(row.state) && !row.matured) ||
+        (row.state === 'settled' && row.known !== 50) ||
         ((row.state === 'late' || row.state === 'missing_report') && row.answered !== 0) ||
         seen.has(`${row.date}|${row.target}`)) throw new Error('invalid_result');
     seen.add(`${row.date}|${row.target}`);
@@ -83,16 +88,19 @@ async function save(request, env) {
   }
   try {
     const updated = new Date().toISOString();
-    const sql = `INSERT INTO paper_results
-      (date,target,state,expected,correct,answered,known,updated_at) VALUES (?,?,?,?,?,?,?,?)
-      ON CONFLICT(date,target) DO UPDATE SET state=excluded.state, correct=excluded.correct,
+    const sql = `INSERT INTO horizon_results
+      (date,target,target_date,matured,state,expected,correct,answered,known,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(date,target) DO UPDATE SET target_date=excluded.target_date, matured=excluded.matured,
+        state=excluded.state, correct=excluded.correct,
         answered=excluded.answered, known=excluded.known, updated_at=excluded.updated_at
-      WHERE paper_results.state <> excluded.state OR paper_results.correct <> excluded.correct
-         OR paper_results.answered <> excluded.answered OR paper_results.known <> excluded.known`;
+      WHERE horizon_results.target_date <> excluded.target_date OR horizon_results.matured <> excluded.matured
+         OR horizon_results.state <> excluded.state OR horizon_results.correct <> excluded.correct
+         OR horizon_results.answered <> excluded.answered OR horizon_results.known <> excluded.known`;
     if (rows.length) {
-      await env.DB.batch(rows.map(row => env.DB.prepare(sql).bind(...CELLS.map(k => row[k]),updated)));
+      await env.DB.batch(rows.map(row => env.DB.prepare(sql).bind(
+        ...CELLS.map(k => k === 'matured' ? Number(row[k]) : row[k]),updated)));
     } else {
-      await env.DB.prepare('SELECT count(*) AS records FROM paper_results').first();
+      await env.DB.prepare('SELECT count(*) AS records FROM horizon_results').first();
     }
     return json({accepted:rows.length});
   } catch {
@@ -108,8 +116,8 @@ export default {
     if (path === '/api/results') {
       try {
         const {results} = await env.DB.prepare(
-          'SELECT date,target,state,expected,correct,answered,known,updated_at FROM paper_results ORDER BY date,target').all();
-        return json({results});
+          'SELECT date,target,target_date,matured,state,expected,correct,answered,known,updated_at FROM horizon_results ORDER BY date,target').all();
+        return json({results:results.map(row => ({...row,matured:Boolean(row.matured)}))});
       } catch { return json({error:'storage_unavailable'},503); }
     }
     const content = typeof SITE_ASSETS === 'object' ? SITE_ASSETS[path] : undefined;

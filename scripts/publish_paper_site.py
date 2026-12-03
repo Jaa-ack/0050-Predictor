@@ -35,7 +35,7 @@ def settled_results(opening_root, intraday_root, calendar, now):
     return results
 
 
-def publish(results, key, *, service_token=None, probe=False):
+def publish(results, key, *, service_token=None, probe=False, version=1):
     http = build_opener(NoRedirect())
     access = {'OAI-Sites-Authorization':f'Bearer {service_token}'} if service_token else {}
     if probe:
@@ -45,12 +45,12 @@ def publish(results, key, *, service_token=None, probe=False):
             latest = json.load(response)['results']
         known = {(row['date'],row['target']):row for row in latest}
         pending = [row for row in results if any(
-            known.get((row['date'],row['target']),{}).get(k) != row[k] for k in FIELDS)]
+            known.get((row['date'],row['target']),{}).get(k) != value for k,value in row.items())]
     for start in range(0,len(pending) or 1,20):
         if not pending and not probe:
             break
         chunk = pending[start:start+20]
-        body = json.dumps(dict(version=1,results=chunk),separators=(',',':')).encode()
+        body = json.dumps(dict(version=version,results=chunk),separators=(',',':')).encode()
         timestamp = str(int(time.time()))
         digest = hmac.new(key.encode(),timestamp.encode()+b'\n'+body,sha256).hexdigest()
         headers = {**access,'Content-Type':'application/json','X-Paper-Timestamp':timestamp,'X-Paper-Signature':digest}

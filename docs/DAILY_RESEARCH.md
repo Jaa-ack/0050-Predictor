@@ -41,7 +41,7 @@
 ## 查看結果
 
 ```bash
-.venv/bin/python -m twquant --root artifacts/live-research serve --port 8000
+.venv/bin/python -m twquant --root artifacts/live-research serve-archive --port 8000
 ```
 
 開啟<http://127.0.0.1:8000>，選「目前研究環境」。總覽讀取模型與門檻、歷史回測讀取樣本外曲線、個股預測讀取帳本、到期追蹤讀取成熟結果。完整封存結果與逐筆預測在本機`runs/<run_id>/`；歷史重播會標示`is_replay=true`，不計入至少60日／500筆成熟一日預測的真正影子門檻。

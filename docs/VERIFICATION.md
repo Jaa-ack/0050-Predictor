@@ -152,7 +152,7 @@ Dashboard JavaScript syntax: OK
 本機服務指令：
 
 ```bash
-.venv/bin/python -m twquant --root artifacts/demo serve --port 8000
+.venv/bin/python -m twquant --root artifacts/demo serve-archive --port 8000
 ```
 
 ## 真實資料邊界

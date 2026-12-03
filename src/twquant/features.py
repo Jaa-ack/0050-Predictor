@@ -134,7 +134,7 @@ def point_in_time_join(decisions: pd.DataFrame, events: pd.DataFrame) -> pd.Data
 
 
 def build_features(prices: pd.DataFrame, external: pd.DataFrame | None = None,
-                   mode: str = "postclose") -> pd.DataFrame:
+                   mode: str = "postclose", *, calendar_dates=None) -> pd.DataFrame:
     """Build past-only EOD factors and 1/5/20 observed market-session labels.
 
     Postclose decisions use 20:00 Asia/Taipei. Preopen decisions use 08:30 of
@@ -171,6 +171,13 @@ def build_features(prices: pd.DataFrame, external: pd.DataFrame | None = None,
     if benchmark.empty:
         raise ValueError("0050 benchmark prices are required for the session calendar")
     calendar = observed_market_sessions(data)
+    if calendar_dates is not None:
+        declared = pd.DatetimeIndex(pd.to_datetime(calendar_dates),name='date')
+        if (declared.hasnans or declared.tz is not None or not declared.is_unique
+                or not declared.is_monotonic_increasing or not declared.equals(declared.normalize())
+                or not data.date.isin(declared).all()):
+            raise ValueError('Expected ordered exchange dates covering the entire input panel')
+        calendar = declared
     eod_times = (calendar.tz_localize("Asia/Taipei") + pd.Timedelta(hours=20)).tz_convert("UTC")
     if mode == "postclose":
         decision_times = eod_times

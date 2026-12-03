@@ -1,70 +1,45 @@
-# 網頁操作與版本更新
+# 0050 盤後開盤成果頁與執行方式
 
-## 實盤行情紙上推演
+[線上成果頁](https://tw0050-research-lab.jaaack1203.chatgpt.site) 依發報日列出四個期限及目標日，分開呈現未到期、已結算、缺報、遲報及行情待齊。累計準確率以每個已到期交易日的完整 50 檔為分母。歷史回測表使用 2026/03/23–09/21 的同批次歷史重建資料。
 
-線上成果頁的成績卡列出三個預測問題、命中及及時作答。下方的模型架構圖標示價格係數、方向規則、缺資料時的判斷及驗證來源。60 秒和 300 秒使用同一批 10:00 預測，各自結算。缺報、遲報及逾時仍計入排定的分母。 [0050 Predict 成果頁](https://tw0050-research-lab.jaaack1203.chatgpt.site)
-
-成果由盤後上傳流程以交易日與目標寫入，補件後更新同一筆紀錄。頁面直接讀取同站資料庫。原始行情、逐檔結果及憑證存於私人主機。 [排程與歸檔](CLOUD_PILOT.md#2026-12-02-三目標紙上推演部署)
-
-## 開盤方向工作台
-首頁顯示 08:59 開盤方向驗證、完整成分股與最弱五檔。系統運作圖連接各來源、決策時點、模型與結果。懸停、鍵盤聚焦或觸控皆可查看節點。有效覆蓋與相關係數使用顯示的驗證區間，線寬以各組平均絕對機率影響的占比表示。待收集的來源顯示虛線。試撮週模型提供標準化線性係數時，圖中另列係數。
-
-切換「試撮週」可查看 11/23–27 的收件覆蓋與期末訓練。選擇圖上的日期或交易日選單，搜尋標的並按「影響因素」，可在該筆結果下展開各組模型機率變化與數值。日線預測、回測及保留期、估值、資料狀態和本機研究操作整合於同頁「日線研究」。
+## 本機成果頁
 
 ```bash
-.venv/bin/python -m twquant --root artifacts/fixed-ten serve \
-  --opening-study artifacts/opening-gap-20261120-v3 \
-  --opening-capture artifacts/opening-capture
+.venv/bin/python -m twquant --root artifacts/opening-paper-202612 serve --port 8000
 ```
 
-`--opening-study` 讀取歷史研究的 `report.json` 與 `predictions.parquet`。省略時會選取工作區同層最新封存的 `opening-gap-*` 研究。`--opening-capture` 指向本機私有目錄，放入 VM 期末的 `evaluation.json` 即可檢視試撮週結果。收件期可讀取附日期的 VM 覆蓋彙總，或同一份 `symbols.json` 與每日一致性 SQLite 副本。實際資料留在私有環境，線上網站由合成資料展示同一介面。
+本機網頁從同一工作目錄的 `results.json` 讀取發報彙總。預測、行情收件及模型版本都由命令列及私人帳本維護。
 
-## 日線與其他研究
+## 凍結、發報與結算
 
-目前主要研究已擴充為固定十檔訓練、五標的延伸測試；最新工作目錄與指令見[固定十檔協定](FIXED_TEN_PROTOCOL.md)。下列既有`live-research`流程及舊結果保留作版本對照。
-
-真實長期研究及每日操作見[DAILY_RESEARCH.md](DAILY_RESEARCH.md)。啟動時指定`--root artifacts/live-research`並選「目前研究環境」可查看本次本機成果；不要將線上合成預覽當作這份真實研究。
-
-個股列會標示「合成示範／歷史重播／即時簽發／簽發待核對」。帳本到期總數包含重播，不等同正式每日實績。歷史回測頁新增獨立「封存保留期結果」，不以開發期指標代填；數值檢查通過後仍需原始資料證據與未來影子驗證。
-
-從專案根目錄啟動本機工作台：
+1. 用 `scripts.research_opening_horizons` 重跑歷史模型並保存版本，或使用本機已驗證的既有回測封存。 [回測指令](AUCTION_DIRECTION_SCOPE.md#重跑)
+2. 使用 `freeze` 驗證模型指紋，匯入證交所年曆，將未來 126 個發報日及各期限目標日封存。下例把 2026/12/04 作為協定的預定首日；正式執行前以已授權的未來交易日為準。 [市場開休市日期](https://www.twse.com.tw/zh/trading/holiday.html)
+3. 交易日早上用 `collect-roster` 保存元大適用 T 日的申贖名單。盤後用 `collect-market` 保存證交所未還原日行情。過往已取得的日行情可用於產生個股價量特徵；未齊的市場日保留缺值。
+4. 在 19:45–20:00 以 `forecast` 產生 200 筆，整批獨立確認須早於 20:00，20:00 生效。重試保留首筆整批資料及實際確認時間。可選的來源特徵檔含 `date,ticker,feature,value,published_at,received_at`，只採快照時點實收的該日資料。沒有實收記錄的海外、夜盤、匯率或籌碼欄位保留缺值。
+5. 到期交易日 16:00 起用 `settle` 收取正式行情並產生 `results.json`。私人 `evaluation.json` 按期限保存逐檔命中、最弱五檔、兩類召回、覆蓋率，以及相對固定猜開高的救回與新增錯誤。可重跑補齊答案，逐筆預測及實際收件時間仍留在帳本。以 `publish` 向既有 Site 送出彙總，需要本站存取及簽章設定。
 
 ```bash
-.venv/bin/python -m twquant demo
-.venv/bin/python -m twquant --root artifacts/demo serve --port 8000
+root=artifacts/opening-paper-202612
+.venv/bin/python -m scripts.operate_opening_horizons --root "$root" freeze \
+  --research artifacts/opening-horizons-20261203-v3 \
+  --calendars artifacts/opening-capture/official-calendar-2026.json \
+              artifacts/opening-capture/official-calendar-2027.json \
+  --start 2026-12-04
+
+pin=$(shasum -a 256 "$root/protocol.json" | cut -d ' ' -f 1)
+.venv/bin/python -m scripts.operate_opening_horizons --root "$root" collect-roster --pin "$pin"
+.venv/bin/python -m scripts.operate_opening_horizons --root "$root" collect-market --pin "$pin"
+.venv/bin/python -m scripts.operate_opening_horizons --root "$root" forecast --pin "$pin" \
+  --history artifacts/direction-research-20261108/phase16/reference_inputs/response_lag2.parquet
+.venv/bin/python -m scripts.operate_opening_horizons --root "$root" settle --pin "$pin"
 ```
 
-開啟 <http://127.0.0.1:8000>。右上切換「合成研究示範」或「實際資料研究」。兩個工作區有獨立資料、模型及預測帳本；切換不會把合成資料混入真實研究。尚無行情或模型時會呈現空狀態。
+上傳使用站端與 VM 共用的 `PAPER_WRITE_KEY`，存取受限時另需經授權的 `PAPER_SITE_SERVICE_TOKEN`。網站只接收發報日、期限、到期日、應答、命中及答案筆數彙總。上線新頁面與啟用 VM 實際發報／網站同步各自驗證。
 
-| 頁面 | 操作與判讀 |
-|---|---|
-| 研究總覽 | 比較 Brier、區間覆蓋、資產曲線與六類啟用條件；圖例可切換曲線 |
-| 個股預測 | 選擇1／5／20交易日、搜尋股票、開啟歷史價格及預測終點、因子代理／估值、匯出JSON |
-| 歷史回測 | 比較各期間方向、報酬誤差及基準；查看成本、保留期與研究版本 |
-| 資料來源 | 查看設定狀態、缺少的欄位名稱、來源快照與同步結果；頁面不顯示Key值 |
-| 工作流程 | 執行固定六種任務、查看進度及結果；單一任務執行，畫面自動輪詢 |
-| 待完成項目 | 按P0／P1／P2篩選缺口與驗收條件，連至完整文件 |
+在已確認執行路徑的 Linux VM，可用 `units --pin "$pin" --runtime <私人執行目錄> --workspace <專案路徑> --python <Python絕對路徑> --history <私人歷史檔> --out <輸出路徑>` 產生四組服務及排程檔。08:18／08:24 收件名單，19:55／19:58 嘗試發報，16:10／18:30／20:02 收取行情並結算，可選的站端更新在 18:45／20:15 執行。匯出不會啟用排程。
 
-「產生影子預測」使用現有已訓練及校準模型，不會自行重訓。新增資料後先執行「校驗到期預測」，再「執行歷史研究」建立新版本及校準，最後產生新預測。原始帳本不覆寫。真實每日整合流程也可使用 CLI `daily --paper`。
+## 封存工作台
 
-「同步資料來源」依 `configs/source_plan.json` 下載來源快照；其中指定的主要行情工作成功後會寫入研究行情，並在同步成功後匯出已支援的數值事件。預設主要來源為Fugle，`end: today` 依臺北當日計算；新聞及部分來源的起日仍需按方案調整。如果主要行情工作未成功，須修正權限／設定，或使用 `ingest` 匯入合格CSV／另一授權來源。初次研究前確認完整歷史、0050及調整規則；沒有足夠資料的任務會明確失敗，不會以示範結果替代。
+以 `.venv/bin/python -m twquant --root artifacts/fixed-ten serve-archive` 開啟原本的私人歷史研究工作台。它可接受舊的 `--opening-study` 和 `--opening-capture`。原始行情、模型與發報帳本仍在原私有目錄。
 
-「評估保留測試」會開封固定版本的最終測試。應先凍結研究設計，開封後保留成功或失敗結果；反覆修改以通過同一保留期不構成未見資料的證據。
-
-## 合成工作台匯出
-
-研究工作台可單獨匯出合成靜態快照，執行按鈕停用。正式採集、訓練及預測由私有環境執行。
-
-合成示範的「籌碼與總經」節點會列出歷史模型採用的八個因子。實測覆蓋率、相關性和模型影響可在本機歷史驗證查看。
-
-```bash
-.venv/bin/python -m twquant --root artifacts/demo export-web --out artifacts/web-preview
-```
-
-匯出器拒絕真實行情／預測，排除原始資料、模型、資料庫、金鑰與本機路徑。匯出目錄須獨立於輸入資料及原始碼；只能覆寫帶有本工具標記的先前匯出目錄。GitHub每次main推送會產生7日保存的合成預覽artifact，並不自動部署使用者的真實資料。
-
-## 更新紀錄
-
-原始碼提交至 <https://github.com/Jaa-ack/0050-Predictor>。網站程式在 `site/`，用 `site/build.mjs` 建置並更新既有 Site。每日結算透過站內資料更新，程式版本與結算資料可分別更新。
-
-Dependabot每週建立依賴更新PR，不自動合併；CI在push／PR執行。此設定不表示有人持續無人值守修改模型或維運機器。正式每日排程、告警、遠端認證與備份復原仍需另行配置。
+`twquant export-web` 繼續提供舊研究工作台的合成靜態匯出。線上成果頁更新則一律使用 `site/` 的新四期限 Worker 與既有 Site 身分。

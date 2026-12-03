@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-03 — Four-horizon operational cutover
+
+- Make the 20:00 opening horizons the current system and move the old workbench behind `serve-archive`.
+- Add frozen calendars, model fingerprints, private batch receipts, formal opening settlement and a publication contract for the four horizons.
+- Replace the existing Site's primary view with four forecast horizons and separate historical and paper evidence. Preserve the old database and research archives.
+
 ## 2026-12-03 — Post-close forecasts of future openings
 
 - Add an offline 20:00 study for the 1-, 5-, 10- and 30-session opening price relative to the anchor day's raw close.
