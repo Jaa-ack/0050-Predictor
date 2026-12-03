@@ -16,14 +16,18 @@ from twquant.universe import DEFAULT_EVALUATION_TICKERS, TRAINING_TICKERS
 ISSUERS = {'2330':'TSM', '3711':'ASX', '2303':'UMC', '2412':'CHT'}
 
 
-def signals(sessions, bars, *, strict):
-    market, market_receipt = bars['SPY']
+def market_windows(sessions, market, *, decision=gap.DECISION):
     published = (market.index + pd.Timedelta(hours=17)).tz_localize('America/New_York')
-    rows = []
     for previous, day in zip(sessions[:-1], sessions[1:], strict=True):
         anchor = previous.tz_localize(gap.LOCAL) + pd.Timedelta(hours=13, minutes=30)
-        cutoff = day.tz_localize(gap.LOCAL) + gap.DECISION
-        us = market.index[(published > anchor) & (published < cutoff)]
+        cutoff = day.tz_localize(gap.LOCAL) + decision
+        yield day, cutoff, market.index[(published > anchor) & (published < cutoff)]
+
+
+def signals(sessions, bars, *, strict, decision=gap.DECISION):
+    market, market_receipt = bars['SPY']
+    rows = []
+    for day, cutoff, us in market_windows(sessions, market, decision=decision):
         for ticker, symbol in ISSUERS.items():
             own = relative = np.nan
             if len(us) and symbol in bars and (not strict or market_receipt < cutoff):

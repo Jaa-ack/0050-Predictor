@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-03 — Cross-market confirmation for opening forecasts
+
+- Compare a fixed vote from overnight TX, US equities, issuer ADRs, Nikkei opening and prior USD/TWD against direct trial on the same 250 stock-days.
+- Score all-row, weak-trial and missing-trial use separately, with single-source and leave-one-source-out comparisons under both actual receipt and reconstructed clocks.
+- Retain the frozen deployment after the variants reduced reconstructed accuracy and the archived sources supplied no timely inputs during this replay.
+
 ## 2026-12-03 — Warm the prospective opening runner
 
 - Start imports before the issue window after the first live session timed out before opening its delivery ledger.

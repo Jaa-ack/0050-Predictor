@@ -120,6 +120,22 @@ def snapshot(path):
     return raw, dict(sha256=meta['sha256'], received_at=stamp.isoformat())
 
 
+def market_snapshots(japan_path, currency_path):
+    raw_japan, japan_meta = snapshot(japan_path)
+    japan = pd.read_csv(io.BytesIO(raw_japan), encoding='cp932', usecols=['Date of Data','Open','Close'])
+    # The official English CSV ends with a single copyright notice.
+    notice = japan['Date of Data'].str.startswith('This material is a copyrightable work of Nikkei.')
+    japan = japan.loc[~notice].set_index('Date of Data')
+    japan.index = pd.to_datetime(japan.index, format='%Y/%m/%d')
+    raw_fx, fx_meta = snapshot(currency_path)
+    currency = pd.DataFrame(json.loads(raw_fx)).set_index('日期').NTD_USD.astype(float)
+    currency.index = pd.to_datetime(currency.index, format='%Y%m%d')
+    for series in (japan.Open, japan.Close, currency):
+        if not (np.isfinite(series) & series.gt(0)).all():
+            raise ValueError('Invalid official market prices')
+    return japan, currency, japan_meta, fx_meta
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
@@ -133,18 +149,7 @@ def main():
         for name in SOURCES:
             print(download(args.out, name))
         return
-    raw_japan, japan_meta = snapshot(args.japan)
-    japan = pd.read_csv(io.BytesIO(raw_japan), encoding='cp932', usecols=['Date of Data','Open','Close'])
-    # The official English CSV ends with a single copyright notice.
-    notice = japan['Date of Data'].str.startswith('This material is a copyrightable work of Nikkei.')
-    japan = japan.loc[~notice].set_index('Date of Data')
-    japan.index = pd.to_datetime(japan.index, format='%Y/%m/%d')
-    raw_fx, fx_meta = snapshot(args.currency)
-    currency = pd.DataFrame(json.loads(raw_fx)).set_index('日期').NTD_USD.astype(float)
-    currency.index = pd.to_datetime(currency.index, format='%Y%m%d')
-    for series in (japan.Open, japan.Close, currency):
-        if not (np.isfinite(series) & series.gt(0)).all():
-            raise ValueError('Invalid official market prices')
+    japan, currency, japan_meta, fx_meta = market_snapshots(args.japan, args.currency)
     sessions = pd.DatetimeIndex(pd.read_csv(args.calendar, usecols=['date'], parse_dates=['date']).date)
     features = regional_returns(sessions, japan, currency)
     columns = ['date','ticker','phase','actual_return','label_available_at','decision_ts','control_context']
