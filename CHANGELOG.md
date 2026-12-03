@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-03 — Explain the four-horizon model and schedule
+
+- Draw the actual data, feature, model, forecast and settlement layers on the existing showcase.
+- Explain the common 50% decision rule and the model-and-cutoff selection that requires both direction classes to score. Show the frozen cutoffs and source-fusion coefficients.
+- Record the VM schedule and separate its private forecast ledger and official responses from the hosted result summaries.
+
 ## 2026-12-03 — Four-horizon operational cutover
 
 - Make the 20:00 opening horizons the current system and move the old workbench behind `serve-archive`.

@@ -4,7 +4,9 @@
 
 已停用舊 08:59 開盤與 10:00 盤中目標的發報、採集、補報及網站同步入口。12/03 舊批次保留當天的原結算及歸檔排程。既有私人帳本、原始來源及研究結果仍在原路徑。
 
-現行協定每交易日 20:00 生效，對當日成分股預測 T+1、T+5、T+10、T+30 正式開盤是否高於 T 日原始收盤。新版可匯出 `twquant-horizon-*` 服務和排程檔。VM 的新發報及同步排程尚待授權啟用。以下章節保存舊試驗的執行紀錄。 [現行操作方式](WEB_GUIDE.md)
+現行協定每交易日 20:00 生效，對當日成分股預測 T+1、T+5、T+10、T+30 正式開盤是否高於 T 日原始收盤。已在既有 VM 啟用 `twquant-horizon-collect-roster.timer`、`twquant-horizon-forecast.timer`、`twquant-horizon-settle.timer`，首個發報日為 2026/12/04。程式在 `/opt/twquant-opening-paper/app`，模型、原始收件、帳本及評分集中在 `/opt/twquant-opening-paper/runtime`。同步排程已安裝，待取得原站允許 VM 存取的憑證及簽章後啟用。以下章節保存舊試驗的執行紀錄。 [現行操作方式](WEB_GUIDE.md)
+
+VM 直接向證交所取得 89 個交易日的暖身行情，並以 12/03 的公開行情和當日名單演練 50 檔、四期限共 200 筆。演練沒有寫入正式發報帳本。交易所於 10/22 之後的下一筆十月交易日為 10/27，暖身資料依實際有交易的市場日排列。 [證交所歷史開收盤](https://www.twse.com.tw/indicesReport/MI_5MINS_HIST?date=20261022&response=html)
 
 ## 2026-11-23 至 11-27 開盤試撮收件
 

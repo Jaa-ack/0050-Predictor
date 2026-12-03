@@ -67,7 +67,11 @@
           </tbody>
         </table>
       </div>
-      <p class="table-note">隔日雙向模型多中 58 筆。10、30 日的固定門檻模型在這段期間全部答上漲。四期限均待未來發報驗證。</p>
+      <p class="table-note">隔日雙向模型較固定答上漲多中 58 筆。10、30 日的固定門檻模型在這段期間全部答上漲。</p>
+      <dl class="threshold-guide">
+        <div><dt>固定門檻模型<span>50%</span></dt><dd>預測機率達 50% 就判上漲，低於 50% 判未上漲。模型由固定十檔的時間驗證選出。</dd></div>
+        <div><dt>雙向門檻模型<span>依驗證調校</span></dt><dd>用固定十檔一起比較模型和一條分界線，要求上漲與未上漲都曾命中，再比較覆蓋、最弱一檔和兩類平均命中率。隔日目前採 58.77%。</dd></div>
+      </dl>
     </section>
 
     <section id="method" class="method" aria-labelledby="method-title">
@@ -75,17 +79,59 @@
         <h2 id="method-title">模型架構</h2>
         <p>T 是發報日。四個期限皆以 T 日原始收盤價為比較基準。</p>
       </header>
-      <figure class="flow" aria-labelledby="flow-title">
-        <figcaption class="flow-head"><h3 id="flow-title">資料到結算</h3></figcaption>
-        <ol class="flow-path">
-          <li><h4>資料收件</h4><p>當日價量、趨勢與波動，搭配截止前可核對的美股、臺指夜盤、匯率與法人籌碼。</p>
-            <p>元大清單界定 T 日的 50 檔股池。</p></li>
-          <li><h4>四期限模型</h4><p>固定十檔訓練與校準。隔日由分來源模型加權；第 5、10、30 日各用歷史留出的凍結配方。</p>
-            <p class="formula">已收特徵 → 上漲機率 → 方向</p></li>
-          <li><h4>到期結算</h4><p>依交易所日曆取得目標日的正式開盤價。高於 T 日原始收盤判上漲，平盤列未上漲。</p>
-            <p>缺報、遲報和缺答案保留在分母。</p></li>
-        </ol>
+      <figure class="network" aria-labelledby="flow-title">
+        <figcaption class="network-head"><h3 id="flow-title">從行情來源到開盤方向</h3><span>台灣時間 20:00 生效</span></figcaption>
+        <div class="network-grid">
+          <section class="network-layer network-sources" aria-label="輸入資料">
+            <h4>資料來源</h4>
+            <div class="network-node primary-node"><strong>證交所 · 台股日行情</strong><small>原始開高低收、成交量</small></div>
+            <div class="network-node primary-node"><strong>元大 · 0050 名單</strong><small>鎖定發報日的 50 檔</small></div>
+            <div class="network-node optional-node"><strong>跨市場 · 美股、臺指夜盤</strong><small>SPY、NVDA、VIX、已完成夜盤</small></div>
+            <div class="network-node optional-node"><strong>匯率與法人籌碼</strong><small>美元／台幣、外資與投信</small></div>
+            <p class="network-sub">實線為 VM 定時收件來源。虛線為具發布和實收時間時才匯入的來源。</p>
+          </section>
+          <section class="network-layer" aria-label="收件與特徵">
+            <h4>收件與特徵</h4>
+            <div class="network-node"><strong>來源與時間對齊</strong><small>驗證來源、交易日與收件時間</small></div>
+            <div class="network-node"><strong>建立個股特徵</strong><small>報酬、波動、量能與固定十檔市場背景</small></div>
+            <div class="network-node mix-node"><strong>封存盤後輸入</strong><small>保留缺值與資料可用狀態</small></div>
+          </section>
+          <section class="network-layer network-models" aria-label="凍結的四期限模型">
+            <h4>模型與機率</h4>
+            <div class="network-node model-node"><strong>分來源加權</strong><small>各來源先估機率，再合併來源機率和可用狀態</small></div>
+            <div class="network-node model-node"><strong>價量線性模型</strong><small>用單一邏輯斯模型整合價量特徵</small></div>
+            <div class="network-node training-node"><strong>固定十檔歷史訓練</strong><small>時間切割、機率校準與門檻選擇</small></div>
+          </section>
+          <section class="network-layer network-outputs" aria-label="依期限輸出方向">
+            <h4>預測輸出</h4>
+            <div class="network-node verdict"><strong>T+1</strong><small>分來源加權 · 58.77%</small></div>
+            <div class="network-node verdict"><strong>T+5</strong><small>價量線性 · 50%</small></div>
+            <div class="network-node verdict"><strong>T+10</strong><small>價量線性 · 50%</small></div>
+            <div class="network-node verdict"><strong>T+30</strong><small>分來源加權 · 50%</small></div>
+          </section>
+        </div>
+        <div class="network-settlement">
+          <div><strong>發報入帳</strong><small>50 檔 × 4 期限，保存逐檔方向、機率及收件時間</small></div>
+          <div><strong>到期結算</strong><small>目標日正式開盤價與 T 日原始收盤價比較</small></div>
+          <div><strong>成果更新</strong><small>當日批次、各期限到期命中與累計準確率</small></div>
+        </div>
       </figure>
+      <details class="model-weights">
+        <summary>查看分來源模型的合併係數</summary>
+        <p class="table-note">下表是機率進入合併模型時的對數勝算係數。模型另外使用各來源的資料可用狀態，再做機率校準。</p>
+        <div class="table-scroll" role="region" aria-label="分來源模型係數" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">來源</th><th scope="col">T+1</th><th scope="col">T+30</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">台股價量</th><td>+1.310</td><td>−0.182</td></tr>
+              <tr><th scope="row">美股</th><td>+0.233</td><td>−4.101</td></tr>
+              <tr><th scope="row">臺指夜盤</th><td>−0.138</td><td>+0.191</td></tr>
+              <tr><th scope="row">匯率</th><td>−0.308</td><td>+0.178</td></tr>
+              <tr><th scope="row">法人籌碼</th><td>+0.031</td><td>+1.562</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
     </section>
 
     <section id="track" class="track" aria-labelledby="track-title">
