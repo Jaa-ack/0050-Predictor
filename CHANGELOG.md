@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-03 — Post-close forecasts of future openings
+
+- Add an offline 20:00 study for the 1-, 5-, 10- and 30-session opening price relative to the anchor day's raw close.
+- Fit and select on the fixed ten with maturity gaps between training, calibration, model selection and evaluation. Score both decision rules on 126 common dates with reconstructed daily 50-stock baskets.
+- Compare source combinations, fixed-direction controls and a two-sided cutoff. Preserve the next-session candidate and weaker longer-horizon results as historical research.
+
 ## 2026-12-03 — Cross-market confirmation for opening forecasts
 
 - Compare a fixed vote from overnight TX, US equities, issuer ADRs, Nikkei opening and prior USD/TWD against direct trial on the same 250 stock-days.

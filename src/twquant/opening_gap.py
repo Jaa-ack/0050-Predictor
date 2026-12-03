@@ -243,7 +243,7 @@ class SourceFusionEstimator:
                 for index, (group, *_) in enumerate(self.experts)}
 
 
-def _fit_source_fusion(train, prior, optional):
+def _fit_source_fusion(train, prior, optional, *, groups=GROUPS):
     dates = pd.Index(train.date.unique()).sort_values()
     if len(dates) < 4:
         return None
@@ -256,7 +256,7 @@ def _fit_source_fusion(train, prior, optional):
     if early_y.nunique() < 2 or late_y.nunique() < 2:
         return None
     experts = []
-    for group, names in GROUPS.items():
+    for group, names in groups.items():
         columns = tuple(c for c in names if c in earlier and earlier[c].notna().any() and later[c].notna().any()
                         and (group not in OPTIONAL_GROUPS or
                              (c in optional and earlier.loc[earlier[c].notna(), 'date'].nunique() >= MIN_OPTIONAL_DATES)))
