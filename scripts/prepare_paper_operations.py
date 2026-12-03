@@ -78,16 +78,18 @@ def build_units(opening, intraday, pin):
         units[key+'.service'] = service(name,command,**kwargs)
         units[key+'.timer'] = timer(name,days,clocks)
 
-    prepare = f'-m scripts.paper_opening --root {ROOT}/opening --protocol {ROOT}/opening.json --pin {pin}'
+    opening_args = f'--root {ROOT}/opening --protocol {ROOT}/opening.json --pin {pin}'
+    prepare = f'-m scripts.paper_opening {opening_args}'
     for name, mode, clocks, timeout in (
         ('membership','membership',['08:18:00','08:24:00'],60),
         ('opening-capture','collect',['08:28:01','08:28:45','08:29:30'],2800),
-        ('early-delivery','issue',['08:58:10'],55),
         ('opening-recover','recover',['13:35:00','13:50:00'],900),
         ('opening-settle','settle',['14:30:00','15:10:00','16:05:00'],300),
         ('opening-archive','archive',['17:30:00','18:30:00'],300)):
         write = f'{ROOT}/opening'+(f' {PILOT}/log' if mode in ('collect','recover') else '')
         add(name,f'{prepare} {mode}',opening,clocks,write=write,timeout=timeout)
+    add('early-delivery', f'-m scripts.warm_paper_opening {opening_args} issue',
+        opening, ['08:55:00'], write=f'{ROOT}/opening', timeout=245)
 
     rt = ROOT+'/intraday'
     src = PILOT+'/app/src/twquant'

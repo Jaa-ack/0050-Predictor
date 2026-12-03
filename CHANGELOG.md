@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-03 — Warm the prospective opening runner
+
+- Start imports before the issue window after the first live session timed out before opening its delivery ledger.
+- Preserve the pinned opening runner, the receipt deadline, and the missed session in the evaluation calendar.
+
 ## 2026-12-03 — Forecast targets and model architecture
 
 - Keep each forecast question visible in the latest settlement cards before and after results arrive.
