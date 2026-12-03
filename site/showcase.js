@@ -33,18 +33,16 @@ function render(results) {
     return;
   }
   const entries = new Map(results.map(item=>[`${item.date}|${item.target}`,item]));
-  $('latest-caption').textContent = `${latest} · 實盤紙上推演`;
+  $('latest-caption').textContent = latest;
   const updated = Math.max(...results.filter(item=>item.date===latest).map(item=>Date.parse(item.updated_at)));
   if (Number.isFinite(updated)) $('latest-caption').textContent += ` · ${localTime.format(updated)} 更新`;
-  $('latest-results').replaceChildren(...order.map(target => {
-    const current = entries.get(`${latest}|${target}`);
-    const card = document.createElement('article');
-    card.className = 'result';
-    card.append(cell('h3',targets[target]),cell('strong',score(current)));
-    card.append(cell('span',current ? `${states[current.state]} · 及時作答 ${current.answered}／${current.expected}`
-      : '此目標尚無已結算結果'));
-    return card;
-  }));
+  for (const card of $('latest-results').querySelectorAll('[data-target]')) {
+    const current = entries.get(`${latest}|${card.dataset.target}`);
+    card.querySelector('[data-score]').textContent = score(current);
+    card.querySelector('[data-status]').textContent = current
+      ? `${states[current.state]} · 及時作答 ${current.answered}／${current.expected}`
+      : '尚無結果';
+  }
   $('totals').tBodies[0].replaceChildren(...order.map(target => {
     const values = results.filter(r=>r.target===target);
     const sums = values.reduce((total,r)=>({

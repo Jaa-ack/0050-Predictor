@@ -8,6 +8,19 @@ const row = {date:'2026-12-03',target:'opening',state:'settled',expected:50,know
 const endpoint = 'https://example.test/api/settlements';
 const env = {PAPER_WRITE_KEY:'local-test-key',DB:{prepare(){assert.fail('Unexpected DB write');}}};
 
+test('the first render explains each target before daily settlements are available', () => {
+  const page = readFileSync(new URL('../site/index.html',import.meta.url),'utf8');
+  const predictions = [
+    ['opening', /正式開盤價.*上一交易日原始收盤價/],
+    ['60', /60 秒內.*首次成交價變動/],
+    ['300', /300 秒內.*首次成交價變動/],
+  ];
+  for (const [target, question] of predictions) {
+    const card = page.match(new RegExp(`<article[^>]*data-target="${target}"[^>]*>([\\s\\S]*?)</article>`))?.[1];
+    assert.match(card ?? '',question);
+  }
+});
+
 test('the public result contract accepts aggregate counts and rejects a ticker or future date', () => {
   const body = {version:1,results:[row]};
   assert.deepEqual(parseBatch(body,'2026-12-04'),[row]);

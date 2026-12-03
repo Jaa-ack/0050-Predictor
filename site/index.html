@@ -17,20 +17,13 @@
     <nav aria-label="頁面導覽">
       <a href="#results">最新成果</a>
       <a href="#track">每日紀錄</a>
-      <a href="#method">系統方法</a>
+      <a href="#method">模型架構</a>
     </nav>
   </header>
   <main class="wrap">
     <section class="intro" aria-labelledby="title">
-      <div>
-        <h1 id="title">0050 開盤與<br class="desktop-break">盤中預測</h1>
-        <p>以實盤行情預測 50 檔成分股的方向。交易日盤後結算，公布每個目標的命中與及時作答。</p>
-      </div>
-      <dl class="scope">
-        <div><dt>評估股池</dt><dd>50 <small>檔成分股</small></dd></div>
-        <div><dt>決策時間</dt><dd>08:59 <small>／</small> 10:00</dd></div>
-        <div><dt>執行方式</dt><dd>紙上推演</dd></div>
-      </dl>
+      <h1 id="title">0050 開盤與盤中預測</h1>
+      <p>50 檔成分股 · 實盤行情紙上推演</p>
     </section>
 
     <section id="results" class="scoreboard" aria-labelledby="results-title">
@@ -38,21 +31,33 @@
         <div><h2 id="results-title">最新交易日結算</h2><p id="latest-caption" aria-live="polite">正在讀取盤後結果</p></div>
       </header>
       <div class="results-grid" id="latest-results" aria-live="polite">
-        <article class="result"><h3>08:59 開盤方向</h3><strong>—</strong><span>等待結算資料</span></article>
-        <article class="result"><h3>10:00 首次變價 · 60 秒</h3><strong>—</strong><span>等待結算資料</span></article>
-        <article class="result"><h3>10:00 首次變價 · 300 秒</h3><strong>—</strong><span>等待結算資料</span></article>
+        <article class="result" data-target="opening">
+          <h3>08:59 開盤方向</h3>
+          <p>正式開盤價是否高於上一交易日原始收盤價？</p>
+          <strong data-score>—</strong><span data-status></span>
+        </article>
+        <article class="result" data-target="60">
+          <h3>10:00 · 60 秒</h3>
+          <p>發報後 60 秒內，首次成交價變動會上漲還是下跌？</p>
+          <strong data-score>—</strong><span data-status></span>
+        </article>
+        <article class="result" data-target="300">
+          <h3>10:00 · 300 秒</h3>
+          <p>發報後 300 秒內，首次成交價變動會上漲還是下跌？</p>
+          <strong data-score>—</strong><span data-status></span>
+        </article>
       </div>
     </section>
 
     <section id="track" class="track" aria-labelledby="track-title">
       <header class="section-head">
-        <div><h2 id="track-title">每日驗證紀錄</h2><p>分母保留所有排定作答。缺報、遲報、無法確認答案與盤中逾時均不計命中。</p></div>
+        <div><h2 id="track-title">每日驗證紀錄</h2><p>每個排定目標每日以 50 筆計分。缺答、遲報、答案缺失與逾時均計未命中。</p></div>
       </header>
       <div class="table-scroll" role="region" aria-label="累計驗證結果" tabindex="0">
         <table id="totals">
           <caption>累計表現</caption>
           <thead><tr><th scope="col">預測目標</th><th scope="col">交易日</th><th scope="col">命中／應答</th><th scope="col">準確率</th><th scope="col">及時作答率</th></tr></thead>
-          <tbody><tr><td colspan="5">等待盤後結算</td></tr></tbody>
+          <tbody><tr><td colspan="5">—</td></tr></tbody>
         </table>
       </div>
       <details id="history" hidden>
@@ -65,14 +70,66 @@
     </section>
 
     <section id="method" class="method" aria-labelledby="method-title">
-      <header class="section-head"><div><h2 id="method-title">系統怎麼判斷</h2><p>台灣時間 · 固定決策 · 盤後驗證</p></div></header>
-      <dl class="method-steps">
-        <div><dt>收件</dt><dd>使用富邦盤前試撮、前收、成交及最佳買賣報價。元大逐日申贖名單用於核對開盤股池，交易所時間與實收時間分開保留。</dd></div>
-        <div><dt>預測</dt><dd><strong>08:59</strong> 以 08:58:59 截止前最新有效試撮價對照原始前收。<strong>10:00</strong> 用成交在買賣價差內的位置判斷首次變價方向，同一批預測分開驗證 60 秒與 300 秒。</dd></div>
-        <div><dt>驗證</dt><dd>開盤用證交所正式開盤價驗證，平盤列未開高。盤中依實收成交序列判定。訓練、校準及選模限定既定十檔，成績涵蓋完整股池。</dd></div>
-      </dl>
+      <header class="section-head">
+        <h2 id="method-title">模型架構</h2>
+        <p>價格旁的係數表示它在判斷公式中的影響。</p>
+      </header>
+
+      <figure class="flow opening-flow" aria-labelledby="opening-flow-title">
+        <figcaption class="flow-head">
+          <h3 id="opening-flow-title"><time>08:59</time> 直接試撮</h3>
+          <span>固定價格比較</span>
+        </figcaption>
+        <ol class="flow-path">
+          <li>
+            <h4>資料</h4>
+            <dl class="flow-weights">
+              <div><dt>富邦盤前試撮價</dt><dd>+1</dd></div>
+              <div><dt>富邦原始前收</dt><dd>−1</dd></div>
+            </dl>
+            <p>取 08:58:30 起的最新合格試撮，08:58:59 截止收件。</p>
+            <p>元大申贖名單核對每日股池。</p>
+          </li>
+          <li>
+            <h4>方向規則</h4>
+            <p class="formula">試撮價 − 原始前收</p>
+            <p>價差大於 0 判開高。價差小於等於 0 或缺有效輸入，判未開高。</p>
+          </li>
+          <li>
+            <h4>發報與驗證</h4>
+            <p>提前送達，08:59 生效。以證交所正式開盤價及原始前收驗證。</p>
+          </li>
+        </ol>
+      </figure>
+
+      <figure class="flow trade-flow" aria-labelledby="trade-flow-title">
+        <figcaption class="flow-head">
+          <h3 id="trade-flow-title"><time>10:00</time> 買賣價差反彈</h3>
+          <span>固定中點比較</span>
+        </figcaption>
+        <ol class="flow-path">
+          <li>
+            <h4>資料</h4>
+            <dl class="flow-weights">
+              <div><dt>富邦最新成交價</dt><dd>+1</dd></div>
+              <div><dt>富邦最佳買價（買一）</dt><dd>−0.5</dd></div>
+              <div><dt>富邦最佳賣價（賣一）</dt><dd>−0.5</dd></div>
+            </dl>
+            <p>截至 10:00 實收，採用最近 60 秒的有效成交與報價。</p>
+          </li>
+          <li>
+            <h4>方向規則</h4>
+            <p class="formula">成交價 − (買一 + 賣一) ÷ 2</p>
+            <p>除以半個買賣價差並四捨五入至小數第 12 位。結果小於 0 判上漲，其餘判下跌。</p>
+            <p>輸入缺失或失效時，使用固定十檔合成校準的上漲先驗 50.68%，判上漲。</p>
+          </li>
+          <li>
+            <h4>發報與驗證</h4>
+            <p>10:00 發出同一批方向。發報後以富邦成交序列分別結算 60 秒、300 秒。</p>
+          </li>
+        </ol>
+      </figure>
     </section>
   </main>
-  <footer class="wrap footer"><span>0050 Predict</span><span>台股方向研究 · 全程紙上推演</span></footer>
 </body>
 </html>

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-03 — Forecast targets and model architecture
+
+- Keep each forecast question visible in the latest settlement cards before and after results arrive.
+- Show the deployed opening and intraday rules as two data-to-validation diagrams with price coefficients and fallback decisions.
+- Remove repeated schedule, coverage and status copy from the showcase.
+
 ## 2026-12-02 — Paper results showcase
 
 - Refocus the existing Site on the latest paper results, cumulative accuracy, timely coverage and daily results for the three forecast targets.
