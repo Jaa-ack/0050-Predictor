@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-03 — Private run records and interactive diagram draft
+
+- Archive daily service outcomes, evaluation and Site-ready aggregate records on the VM and make aggregates exportable without network access.
+- Add node details and connected-path highlighting to the local showcase, with mouse, keyboard and touch support. Keep hosted publication paused.
+
 ## 2026-12-03 — Explain the four-horizon model and schedule
 
 - Draw the actual data, feature, model, forecast and settlement layers on the existing showcase.

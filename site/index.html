@@ -81,40 +81,43 @@
       </header>
       <figure class="network" aria-labelledby="flow-title">
         <figcaption class="network-head"><h3 id="flow-title">從行情來源到開盤方向</h3><span>台灣時間 20:00 生效</span></figcaption>
-        <div class="network-grid">
+        <p class="network-help">移至或點選節點，查看資料、判定規則與連接路徑。</p>
+        <div class="network-grid" id="network-grid">
+          <canvas class="network-wires" aria-hidden="true"></canvas>
           <section class="network-layer network-sources" aria-label="輸入資料">
             <h4>資料來源</h4>
-            <div class="network-node primary-node"><strong>證交所 · 台股日行情</strong><small>原始開高低收、成交量</small></div>
-            <div class="network-node primary-node"><strong>元大 · 0050 名單</strong><small>鎖定發報日的 50 檔</small></div>
-            <div class="network-node optional-node"><strong>跨市場 · 美股、臺指夜盤</strong><small>SPY、NVDA、VIX、已完成夜盤</small></div>
-            <div class="network-node optional-node"><strong>匯率與法人籌碼</strong><small>美元／台幣、外資與投信</small></div>
-            <p class="network-sub">實線為 VM 定時收件來源。虛線為具發布和實收時間時才匯入的來源。</p>
+            <button type="button" class="network-node primary-node" data-node="market" data-detail="VM 保存證交所每日原始回應及實際收件時間。成交量用於特徵，T 日原始收盤與到期日正式開盤用於結算。"><strong>證交所 · 台股日行情</strong><small>原始開高低收、成交量</small></button>
+            <button type="button" class="network-node primary-node" data-node="roster" data-detail="以元大申贖清單的生效日確認 T 日 50 檔，保留原始頁面和收件指紋。這份清單界定當天的推論與評分名單。"><strong>元大 · 0050 名單</strong><small>鎖定發報日的 50 檔</small></button>
+            <button type="button" class="network-node optional-node" data-node="overseas" data-detail="可匯入 SPY、NVDA、VIX，以及 20:00 前已完成的臺指夜盤特徵。目前 VM 未定時收件，只有具發布及實收時間的快照可進模型。"><strong>美股、臺指夜盤</strong><small>選用來源 · 尚未排程</small></button>
+            <button type="button" class="network-node optional-node" data-node="flow" data-detail="可匯入美元／台幣變動、個股外資與投信的單日及五日籌碼。與當日股池對齊後才入模，現在沒有 VM 定時收件。"><strong>匯率與法人籌碼</strong><small>選用來源 · 尚未排程</small></button>
           </section>
           <section class="network-layer" aria-label="收件與特徵">
             <h4>收件與特徵</h4>
-            <div class="network-node"><strong>來源與時間對齊</strong><small>驗證來源、交易日與收件時間</small></div>
-            <div class="network-node"><strong>建立個股特徵</strong><small>報酬、波動、量能與固定十檔市場背景</small></div>
-            <div class="network-node mix-node"><strong>封存盤後輸入</strong><small>保留缺值與資料可用狀態</small></div>
+            <button type="button" class="network-node" data-node="clock" data-from="market roster overseas flow" data-detail="先核對交易日、股池及來源身分。外部特徵的發布時間須早於或等於實收時間，且實收須在本次模型快照建立前。"><strong>來源與時間對齊</strong><small>驗證交易日及實收時間</small></button>
+            <button type="button" class="network-node" data-node="features" data-from="clock" data-detail="由原始日線計算報酬、日內區間、相對量、波動率、RSI 與市場敏感度。市場背景只由固定訓練十檔產生。"><strong>建立個股特徵</strong><small>價量、波動與市場背景</small></button>
+            <button type="button" class="network-node mix-node" data-node="snapshot" data-from="features" data-detail="按發報當下可取得的資料建立輸入矩陣。缺值及來源是否可用都會保留，系統可使用訓練先驗處理缺來源的情境。"><strong>建立發報快照</strong><small>保留缺值與可用狀態</small></button>
           </section>
           <section class="network-layer network-models" aria-label="凍結的四期限模型">
             <h4>模型與機率</h4>
-            <div class="network-node model-node"><strong>分來源加權</strong><small>各來源先估機率，再合併來源機率和可用狀態</small></div>
-            <div class="network-node model-node"><strong>價量線性模型</strong><small>用單一邏輯斯模型整合價量特徵</small></div>
-            <div class="network-node training-node"><strong>固定十檔歷史訓練</strong><small>時間切割、機率校準與門檻選擇</small></div>
+            <button type="button" class="network-node model-node" data-node="fusion" data-from="snapshot training" data-detail="各資料來源以自己的邏輯斯模型產生機率。第二層接收各來源機率與可用狀態，再做機率校準。T+1 和 T+30 各有自己的一套參數。"><strong>分來源加權</strong><small>來源機率 → 合併 → 校準</small></button>
+            <button type="button" class="network-node model-node" data-node="linear" data-from="snapshot training" data-detail="各期限各用一個邏輯斯模型處理價量特徵，再校準機率。跨市場因子與籌碼目前不在 T+5、T+10 的推論公式裡。"><strong>價量線性模型</strong><small>價量特徵 → 機率 → 校準</small></button>
+            <button type="button" class="network-node training-node" data-node="training" data-detail="只有專案固定十檔用於訓練、校準及選模。時間切割時保留目標日已到期的標籤，避免未來開盤價流入訓練。"><strong>固定十檔歷史訓練</strong><small>時間切割、校準、門檻</small></button>
           </section>
           <section class="network-layer network-outputs" aria-label="依期限輸出方向">
             <h4>預測輸出</h4>
-            <div class="network-node verdict"><strong>T+1</strong><small>分來源加權 · 58.77%</small></div>
-            <div class="network-node verdict"><strong>T+5</strong><small>價量線性 · 50%</small></div>
-            <div class="network-node verdict"><strong>T+10</strong><small>價量線性 · 50%</small></div>
-            <div class="network-node verdict"><strong>T+30</strong><small>分來源加權 · 50%</small></div>
+            <button type="button" class="network-node verdict" data-node="h1" data-from="fusion" data-detail="預測下一交易日正式開盤是否高於 T 日原始收盤。機率達 58.77% 左右即判上漲，實際發報使用凍結的全精度門檻。"><strong>T+1</strong><small>分來源加權 · 58.77%</small></button>
+            <button type="button" class="network-node verdict" data-node="h5" data-from="linear" data-detail="預測第 5 個交易日正式開盤是否高於 T 日原始收盤。使用此期限專屬的價量模型，機率達 50% 就判上漲。"><strong>T+5</strong><small>價量線性 · 50%</small></button>
+            <button type="button" class="network-node verdict" data-node="h10" data-from="linear" data-detail="預測第 10 個交易日正式開盤是否高於 T 日原始收盤。模型獨立於 T+5 訓練，採 50% 分界。"><strong>T+10</strong><small>價量線性 · 50%</small></button>
+            <button type="button" class="network-node verdict" data-node="h30" data-from="fusion" data-detail="預測第 30 個交易日正式開盤是否高於 T 日原始收盤。各來源的合併係數與 T+1 各自估計，判定線為 50%。"><strong>T+30</strong><small>分來源加權 · 50%</small></button>
           </section>
         </div>
+        <div class="network-legend"><span>推論資料流</span><span>選用來源與離線訓練</span></div>
         <div class="network-settlement">
-          <div><strong>發報入帳</strong><small>50 檔 × 4 期限，保存逐檔方向、機率及收件時間</small></div>
-          <div><strong>到期結算</strong><small>目標日正式開盤價與 T 日原始收盤價比較</small></div>
-          <div><strong>成果更新</strong><small>當日批次、各期限到期命中與累計準確率</small></div>
+          <button type="button" class="network-node" data-node="delivery" data-from="h1 h5 h10 h30" data-detail="每批保留 50 檔乘上四個期限的機率、門檻、版本指紋和實際發報回執。20:00 前由獨立連線讀回才算及時。"><strong>發報入帳</strong><small>200 筆與獨立回執</small></button>
+          <button type="button" class="network-node" data-node="settle" data-from="delivery" data-detail="到期後，以正式開盤價對照發報日原始收盤。平盤列未上漲，缺報、遲報與缺正式答案保留在分母。"><strong>到期結算</strong><small>正式開盤比 T 日原始收盤</small></button>
+          <button type="button" class="network-node" data-node="report" data-from="settle" data-detail="VM 保存逐檔成績、日常執行狀態與彙總。需要上站時只匯出期限、到期日、命中與覆蓋等計數。網站同步目前暫停。"><strong>紀錄與成果</strong><small>留存評分 · 可按需匯出</small></button>
         </div>
+        <div class="network-tooltip" id="network-tooltip" role="tooltip" hidden><strong></strong><p></p></div>
       </figure>
       <details class="model-weights">
         <summary>查看分來源模型的合併係數</summary>

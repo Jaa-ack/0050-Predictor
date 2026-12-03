@@ -6,13 +6,24 @@
 
 成果站讀取既有 D1 的期限彙總資料，每筆由發報日和期限辨識。網站在當日發報後顯示批次狀態，正式行情到齊後才更新命中數及累計準確率。VM 的 `deliveries.sqlite` 保存逐股機率、凍結門檻與實收時間，可由機率和門檻還原方向。元大清單、證交所回應、模型和逐檔評分報告隨私人執行目錄保存。
 
+VM 每個排定發報或到期日 20:35 將發報、收件與結算服務的結束狀態、各期限評分和網站彙總寫入 `/opt/twquant-opening-paper/runtime/records/YYYY-MM-DD.json`。每日記錄保存在原 VM，逐檔預測與原始行情仍從帳本和收件目錄查核。網站自動同步暫停。
+
+在 VM 具備代行服務帳號權限時，可匯出當下累計的站端彙總。輸出只含日期、期限與評分計數，與逐檔資料、服務狀態分開。日後獲准發布時，`publish` 會將同一份彙總依原站規格分批簽章寫入。
+
+```bash
+cd /opt/twquant-opening-paper/app
+sudo -u twquant-pilot env PYTHONPATH=/opt/twquant-opening-paper/app/src \
+  /opt/twquant-pilot/venv/bin/python -m scripts.archive_horizon_records \
+  --root /opt/twquant-opening-paper/runtime --export
+```
+
 ## 本機成果頁
 
 ```bash
 .venv/bin/python -m twquant --root artifacts/opening-paper-202612 serve --port 8000
 ```
 
-本機網頁從同一工作目錄的 `results.json` 讀取發報彙總。預測、行情收件及模型版本都由命令列及私人帳本維護。
+本機網頁從同一工作目錄的 `results.json` 讀取發報彙總。架構圖的各個節點支援滑鼠移入、鍵盤聚焦和觸控點選，顯示詳情及相關資料路徑。預測、行情收件及模型版本都由命令列及私人帳本維護。
 
 ## 凍結、發報與結算
 
@@ -40,7 +51,7 @@ pin=$(shasum -a 256 "$root/protocol.json" | cut -d ' ' -f 1)
 
 上傳使用站端與 VM 共用的 `PAPER_WRITE_KEY`。現有成果站只限站主存取，VM 另需經授權的 `PAPER_SITE_SERVICE_TOKEN` 才能寫入。網站只接收發報日、期限、到期日、應答、命中及答案筆數彙總。Site 使用既有的 D1，逐股資料繼續保存在私人 VM。
 
-在已確認執行路徑的 Linux VM，可用 `units --pin "$pin" --runtime <私人執行目錄> --workspace <專案路徑> --python <Python絕對路徑> --history <私人歷史檔> --out <輸出路徑>` 產生四組服務及排程檔。08:18／08:24 收件名單，19:55／19:58 嘗試發報，16:10／18:30／20:02 收取行情並結算，可選的站端更新在 18:45／20:15 執行。匯出不會啟用排程。
+在已確認執行路徑的 Linux VM，可用 `units --pin "$pin" --runtime <私人執行目錄> --workspace <專案路徑> --python <Python絕對路徑> --history <私人歷史檔> --out <輸出路徑>` 產生服務及排程檔。08:18／08:24 收件名單，19:55／19:58 嘗試發報，16:10／18:30／20:02 收取行情並結算，20:35 保存執行紀錄。站端更新排程可選，預設保留停用。匯出不會啟用排程。
 
 日常狀態使用 `systemctl list-timers 'twquant-horizon-*' --all` 檢查。排程使用凍結的證交所年曆。日後若公告臨時全日休市，需先按官方公告核對受影響的發報日及到期日，再以保留舊協定和回執的方式重排。 [證交所停止上班處理](https://wwwc.twse.com.tw/zh/clearing/suspended.html)
 

@@ -235,14 +235,18 @@ def host_units(protocol, pin, runtime, workspace, python, history):
     due = sorted({*protocol['anchors'], *(date for row in protocol['targets'].values() for date in row.values())})
     units = {}
     base = f'{python} -m scripts.operate_opening_horizons --root {runtime}'
+    archive = f'{python} -m scripts.archive_horizon_records --root {runtime}'
     for name, days, times, args, runtime_limit in (
         ('collect-roster', protocol['anchors'], ['08:18:00','08:24:00'], '', 90),
         ('forecast', protocol['anchors'], ['19:55:00','19:58:00'], f' --history {history}', 145),
         ('settle', due, ['16:10:00','18:30:00','20:02:00'], '', 720),
         ('publish', due, ['18:45:00','20:15:00'], '', 480),
+        ('archive-records', due, ['20:35:00'], '', 90),
     ):
         unit = 'twquant-horizon-'+name
         secrets = f'EnvironmentFile={runtime}/site-publisher.env\n' if name == 'publish' else ''
+        command = archive if name == 'archive-records' else f'{base} {name} --pin {pin}{args}'
+        network = 'PrivateNetwork=true\n' if name == 'archive-records' else ''
         units[unit+'.service'] = f'''[Unit]
 Description=0050 post-close paper {name}
 After=network-online.target time-sync.target
@@ -262,8 +266,8 @@ Environment=OMP_NUM_THREADS=1
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths={runtime}
-ExecStart={base} {name} --pin {pin}{args}
+{network}ReadWritePaths={runtime}
+ExecStart={command}
 TimeoutStartSec={runtime_limit}
 '''
         units[unit+'.timer'] = timer('post-close '+name,days,times)

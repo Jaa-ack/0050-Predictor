@@ -23,6 +23,16 @@ test('the first render explains each target before daily settlements are availab
   }
 });
 
+test('every architecture box can receive focus and has its own detailed explanation', () => {
+  const page = readFileSync(new URL('../site/index.html',import.meta.url),'utf8');
+  const diagram = page.match(/<figure class="network"[\s\S]*?<\/figure>/)?.[0] ?? '';
+  const boxes = [...diagram.matchAll(/<button[^>]*data-node="([^"]+)"[^>]*data-detail="([^"]+)"/g)];
+  assert.equal(boxes.length,17);
+  assert.equal(new Set(boxes.map(([,id])=>id)).size, boxes.length);
+  assert.ok(boxes.every(([, , detail])=>detail.length>25));
+  assert.match(diagram,/id="network-tooltip"[^>]*role="tooltip"/);
+});
+
 test('the public result contract accepts aggregate counts and rejects a ticker or future date', () => {
   const body = {version:2,results:[row]};
   assert.deepEqual(parseBatch(body,'2026-12-04'),[row]);
