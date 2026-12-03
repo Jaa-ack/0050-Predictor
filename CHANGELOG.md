@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-04 — Recheck sealed horizon weights and source combinations
+
+- Reproduce the sealed horizon probabilities and audit every source weight and missing-input sensitivity.
+- Compare single sources, development-only source pairs, calibration, probability weights, and opening-price error with a separate cash-dividend proxy and night-window replay.
+
 ## 2026-12-03 — Isolated 20:00 shadow research
 
 - Add append-only factor receipts, the 19:50 baseline and 19:55 night-session comparison, and independent shadow delivery and settlement.
