@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-03 — Isolated 20:00 shadow research
+
+- Add append-only factor receipts, the 19:50 baseline and 19:55 night-session comparison, and independent shadow delivery and settlement.
+- Add PIT company-action adjustments and return hurdles, fixed-ten distribution experts, gated comparisons, and full-grid ablations with dated block intervals.
+- Add a private readonly explanation view, trial registry, and two project skills for running and auditing matched experiments.
+
 ## 2026-12-03 — Matched cash-dividend and institutional-flow research
 
 - Preserve dated TWSE corporate action, announcement and institutional-flow receipts in a separate research schedule. Retain original payloads, checksums, first-hand clocks, and failed attempts.

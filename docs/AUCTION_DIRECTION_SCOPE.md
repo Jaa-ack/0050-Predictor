@@ -638,3 +638,25 @@ python -m scripts.research_opening_book --observations "$capture/observed-panel-
 ```
 
 **12/04 已知的智邦（2345）現金增資條件。** 11/27 01:30 台灣時間取得的交易所預告尚未列出發行價。公司於 11/27 15:54:15 補充公告每股 1,217 元，本機於 11/28 09:09:02 收到。11/29 08:22 另收到交易所兩個預告端點，均列 12/04、每股認購比率 0.01782156、認購價 1,217 元。同時取得的正式結果表尚無該股，且 12/03 原始收盤尚未發生。因此目前僅將上述條件列為決策前已知資料，12/04 的 1% 條件仍待核對。[證交所重大訊息](https://openapi.twse.com.tw/v1/opendata/t187ap04_L) [除權息預告表](https://www.twse.com.tw/zh/announcement/ex-right/twt48u.html)
+
+## 20:00 影子候選消融
+
+歷史比較由原封存 `predictions.parquet` 的 126×50×4 主鍵建立。T+1 沿用封存的雙向版與實際門檻，其他期限沿用原 0.5 入選版。原檔的日線可用時間為 20:00 的重建慣例，報告保留這個標記。現行影子發報當日行情須符合 19:50 的實收時鐘。探索期與日後真正及時發報各自計量。
+
+```bash
+root=artifacts/horizon-next/first-study
+.venv/bin/python -m twquant.horizon_next --root "$root" ablate \
+  --baseline artifacts/opening-horizons-20261203-v3 \
+  --history artifacts/direction-research-20261108/phase16/reference_inputs/response_lag2.parquet \
+  --transfer-bars artifacts/opening-capture/roster-transfer-20261128/fugle.parquet \
+  --calendar artifacts/calendar-audit-20261108/retrospective_sessions.csv \
+  --official-bars artifacts/opening-horizons-inputs-20261203/twse \
+  --out "$root/paired-01" --recipe raw_price --recipe price --recipe equal --recipe static --recipe dynamic
+.venv/bin/python -m twquant.horizon_next --root "$root" audit --research "$root/paired-01"
+```
+
+每次 `--out` 使用新目錄。`price` 對 `raw_price` 比較 PIT 還原，`logistic` 搭配 `plus_flow`、`plus_cross_market`、`plus_events` 及 `without_*` 檢查來源單加與移除。動態門控的對照用 `equal`、`static`、`dynamic`。另以 `uniqueness`、`nonoverlap`、`temperature`、`uncalibrated` 比較樣本權重及校準。各模型家族可獨立發起試驗。TabPFN v2 需先在隔離環境安裝相容套件並準備核准的本機權重，用 `TWQUANT_TABPFN_V2_WEIGHTS`、`TWQUANT_TABPFN_V2_SHA256` 指定檔案及指紋。`--bootstrap-engine arch` 為選用交叉查核。
+
+選模分數只取固定十檔更早的成熟日期。外部 50 檔及移轉成績只在獨立評分表出現。新因子實收不足時，報告列實際入模的專家與覆蓋日數。最低單檔、雙向召回、救回及改錯採全分母。Brier 與 Log Loss 同時列出可配對的機率格數。長期限報告日期區塊區間和錯位非重疊結果，按預先指定的候選和期限控制多重比較。
+
+首輪交付以 `raw_price`、`price`、`hist`、`equal`、`static`、`dynamic`、`without_hurdle`、`uniqueness`、`nonoverlap` 重播同一批 25,200 格。依固定十檔較早日期選出的四期限方案，在共同探索期命中率為 49.65%、58.54%、63.51%、67.97%。原封存對照為 57.22%、58.44%、63.51%、67.97%。最低單檔依序為 0%、40.98%、39.34%、36.51%，後三個期限的未上漲召回為零。這批缺公司行動與夜盤的合格實收，新分布專家未進入歷史擬合。Hurdle、動態門控及收件時限已用合成樣本驗證程式行為。新協定累計及時發報仍為 0 日，候選保留在研究流程。

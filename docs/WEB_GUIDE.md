@@ -68,3 +68,19 @@ pin=$(shasum -a 256 "$root/protocol.json" | cut -d ' ' -f 1)
 以 `.venv/bin/python -m twquant --root artifacts/fixed-ten serve-archive` 開啟原本的私人歷史研究工作台。它可接受舊的 `--opening-study` 和 `--opening-capture`。原始行情、模型與發報帳本仍在原私有目錄。
 
 `twquant export-web` 繼續提供舊研究工作台的合成靜態匯出。線上成果頁更新則一律使用 `site/` 的新四期限 Worker 與既有 Site 身分。
+
+## 私人影子研究
+
+從專案根目錄執行 `.venv/bin/python -m twquant.horizon_next`。各命令的 `--root` 必須是 `artifacts/horizon-next/` 下的私人目錄。用 `collect-features --official <現有研究收件目錄>` 匯入既有 T86、TWT48U 和重大訊息。指定單一封存檔可匯入歷史日期的原收件。操作員另獲授權時，`--fetch-public` 可單次呼叫既有收件器。
+
+其他來源使用 `collect-features --bundle <私人收件描述.json>`。描述檔欄位為 `day`、`source`、`evidence`、`received_at`、`payload`、`sha256`、`adapter`。原文檔必須位在描述檔所在目錄內。`adapter` 可用 `margin`、`borrow`、`daytrade`、`tdcc`、`mops_revenue`、`taifex`、`night` 或 `normalized`。後者輸入數值因子的 `ticker,feature,value,effective_date`，選用 `published_at,available_at,expires_at`。結構化公司行動用穩定 `event_id`、生效日、`state` 及已核對的每股現金、配股率、認購價、換股率。只有經來源核定的完整涵蓋區間才輸入 `kind=action_coverage`。來源檔沒有發布時間時以實收作為發布上界。推估歷史時間使用 `evidence=historical_proxy`。
+
+Fugle 夜盤可將既有私人行情封包透過 `night` 匯入，另帶 `contract` 所需的商品、具體月契約和當日日盤收盤。取得單次唯讀採集授權後，可傳入 `--fugle-contracts <私人設定.json>` 讀取 TX、MTX、電子期、金融期。各商品設定需提供與同一具體契約核對的 `contract`、`day_close`，選用 `spot_close`、`prior_volume`。19:50 和 19:55 各需截止前已實收的封包，並使用同一版期貨基準資料。憑證從伺服端環境讀取。
+
+影子候選準備完成後，用 `freeze --start <未來交易日> --calendars <已核實年曆...> --research <消融輸出> --legacy <原凍結協定的私人複本>` 封存，另存返回的協定指紋。已上市場年曆較短時可先凍結至少 126 日的連續範圍，再以 `extend-calendar --pin <指紋> --calendars <後續年曆...>` 追加官方公布的未來年度。
+
+- `forecast --pin <指紋> --history <日線> --market <官方開收盤收件> --membership <名單收件>` 讀取凍結模型。19:50 後先跑主版，19:55 後可跑四組對照。每日私有診斷含狀態碼、模型可用欄位、用時及回執。
+- `settle --pin <指紋> --market <官方開收盤收件> --membership <名單收件>` 產出時間戳私有評分。`units` 只匯出可檢查的影子 unit，供日後取得獨立部署授權使用。
+- `serve --pin <指紋>` 在 `http://127.0.0.1:8765` 顯示影子發報權重、門檻、經濟預期報酬及信心。`explain` 可查逐標的完整機率歸因。
+
+模型、來源原文、SQLite、日誌及私人逐格結果存放於忽略目錄。這組介面與現行成果站的發布路徑隔離。
