@@ -55,6 +55,12 @@ pin=$(shasum -a 256 "$root/protocol.json" | cut -d ' ' -f 1)
 
 日常狀態使用 `systemctl list-timers 'twquant-horizon-*' --all` 檢查。排程使用凍結的證交所年曆。日後若公告臨時全日休市，需先按官方公告核對受影響的發報日及到期日，再以保留舊協定和回執的方式重排。 [證交所停止上班處理](https://wwwc.twse.com.tw/zh/clearing/suspended.html)
 
+## 除權息與法人研究的實收留存
+
+`scripts.observe_horizon_factors` 的 `collect` 保存證交所除權息預告、帶各筆發言時間的上市公司重大訊息與當日三大法人日報。依台灣日期分目錄保存原始回應、指紋、實收時鐘、可核對的公告時鐘及失敗原因。預告與法人日報未提供可核對的逐筆發布時間時，只保留實收時間。研究快照時間為 19:55，較晚的收件不能用於當日對照。 [除權息預告](https://www.twse.com.tw/zh/announcement/ex-right/twt48u.html) [重大訊息](https://mops.twse.com.tw/) [三大法人日報](https://www.twse.com.tw/zh/trading/foreign/t86.html)
+
+用 `units --protocol <凍結協定> --pin <指紋> --workspace <VM程式目錄> --python <Python絕對路徑> --out <輸出目錄>` 可匯出凍結 126 日內每交易日 18:45、19:50 的私人研究服務及計時器。需另經明確授權才啟用。研究收件目錄獨立於正式發報，資料不會自動加入模型或上傳網站。 [配對研究結果](AUCTION_DIRECTION_SCOPE.md#20261203-現金股利與法人籌碼配對研究)
+
 ## 封存工作台
 
 以 `.venv/bin/python -m twquant --root artifacts/fixed-ten serve-archive` 開啟原本的私人歷史研究工作台。它可接受舊的 `--opening-study` 和 `--opening-capture`。原始行情、模型與發報帳本仍在原私有目錄。

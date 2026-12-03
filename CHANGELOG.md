@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-03 — Matched cash-dividend and institutional-flow research
+
+- Preserve dated TWSE corporate action, announcement and institutional-flow receipts in a separate research schedule. Retain original payloads, checksums, first-hand clocks, and failed attempts.
+- Compare cash dividends and institutional flow on the same frozen 126-by-50 historical grid, using mature fixed-ten development scores. Keep the official forecasting protocol and the hosted site separate from the study.
+
 ## 2026-12-03 — Private run records and interactive diagram draft
 
 - Archive daily service outcomes, evaluation and Site-ready aggregate records on the VM and make aggregates exportable without network access.
