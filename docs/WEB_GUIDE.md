@@ -59,7 +59,9 @@ pin=$(shasum -a 256 "$root/protocol.json" | cut -d ' ' -f 1)
 
 `scripts.observe_horizon_factors` 的 `collect` 保存證交所除權息預告、帶各筆發言時間的上市公司重大訊息與當日三大法人日報。依台灣日期分目錄保存原始回應、指紋、實收時鐘、可核對的公告時鐘及失敗原因。預告與法人日報未提供可核對的逐筆發布時間時，只保留實收時間。研究快照時間為 19:55，較晚的收件不能用於當日對照。 [除權息預告](https://www.twse.com.tw/zh/announcement/ex-right/twt48u.html) [重大訊息](https://mops.twse.com.tw/) [三大法人日報](https://www.twse.com.tw/zh/trading/foreign/t86.html)
 
-用 `units --protocol <凍結協定> --pin <指紋> --workspace <VM程式目錄> --python <Python絕對路徑> --out <輸出目錄>` 可匯出凍結 126 日內每交易日 18:45、19:50 的私人研究服務及計時器。需另經明確授權才啟用。研究收件目錄獨立於正式發報，資料不會自動加入模型或上傳網站。 [配對研究結果](AUCTION_DIRECTION_SCOPE.md#20261203-現金股利與法人籌碼配對研究)
+既有 VM 已依授權啟用 `twquant-horizon-factor-research.timer`。凍結範圍是 2026/12/04 至 2027/06/17 的 126 個交易日，每天台灣時間 18:45、19:50 各執行一次。原始回應與收件紀錄限存 `/opt/twquant-opening-paper/factor-research`，由服務帳號以 0700 目錄權限管理。資料不會自動加入模型或上傳網站。 [配對研究結果](AUCTION_DIRECTION_SCOPE.md#20261203-現金股利與法人籌碼配對研究)
+
+用 `units --protocol <凍結協定> --pin <指紋> --workspace <VM程式目錄> --python <Python絕對路徑> --out <輸出目錄>` 可重新匯出部署檔。匯出不會啟用排程，後續延長或變更收件範圍需有明確授權。
 
 ## 封存工作台
 

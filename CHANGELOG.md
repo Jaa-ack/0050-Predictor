@@ -4,6 +4,7 @@
 
 - Preserve dated TWSE corporate action, announcement and institutional-flow receipts in a separate research schedule. Retain original payloads, checksums, first-hand clocks, and failed attempts.
 - Compare cash dividends and institutional flow on the same frozen 126-by-50 historical grid, using mature fixed-ten development scores. Keep the official forecasting protocol and the hosted site separate from the study.
+- Enable the authorized VM timer at 18:45 and 19:50 Asia/Taipei on the 126 frozen sessions. Limit persistent writes to the private factor research directory.
 
 ## 2026-12-03 — Private run records and interactive diagram draft
 
