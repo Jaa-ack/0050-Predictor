@@ -295,11 +295,11 @@ def _report_variant(data, forecast, name, horizon, references):
                 against=compared,brier_interval=_brier_interval(evaluated,horizon))
 
 
-def _cash_trial(development, test, horizon):
+def cash_parameters(development, test_start):
     core = development.loc[development.ticker.isin(TRAINING_TICKERS)
-                           & mature_before(development,test.date.min()) & development.f_cash_yield.notna()]
+                           & mature_before(development,test_start) & development.f_cash_yield.notna()]
     if set(core.ticker) != set(TRAINING_TICKERS) or core.date.nunique() < 63 or not core.f_cash_yield.gt(0).any():
-        return {'status':'insufficient_covered_fixed_ten_history'}
+        return None
     base = logit(_probabilities(core.control_price_linear))
     cash = core.f_cash_yield.to_numpy()/.01
     y = core.actual_return.gt(0).to_numpy(dtype=float)
@@ -313,7 +313,14 @@ def _cash_trial(development, test, horizon):
         if not result.success:
             raise ValueError('Cash-only scenario failed to fit')
         return result.x
-    untreated, treated = fit_proxy(False),fit_proxy(True)
+    return fit_proxy(False), fit_proxy(True), int(core.date.nunique())
+
+
+def _cash_trial(development, test, horizon):
+    fit = cash_parameters(development, test.date.min())
+    if fit is None:
+        return {'status':'insufficient_covered_fixed_ten_history'}
+    untreated, treated, days = fit
     p = logit(_probabilities(test.control_price_linear))
     cash = (test.f_cash_yield.fillna(0)/.01).to_numpy()
     reference = expit(untreated[0]+untreated[1]*p)
@@ -322,7 +329,7 @@ def _cash_trial(development, test, horizon):
     comparison = test.assign(cash_adjusted=adjusted,cash_control=reference)
     forecasts = test[[*KEYS,'actual_return']].assign(cash_adjusted=adjusted,cash_control=reference)
     report = dict(evidence='retrospective_effective_date_proxy',release_vintage_verified=False,
-        covered_training_dates=int(core.date.nunique()), cash_target_rows=int(affected.sum()),
+        covered_training_dates=days, cash_target_rows=int(affected.sum()),
         log_odds_per_cash_yield_percentage_point=float(treated[2]),
         against_price_control=paired_scores(comparison,'cash_adjusted','cash_control')[str(horizon)],
         against_sealed=paired_scores(comparison,'cash_adjusted','reference')[str(horizon)])

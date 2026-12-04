@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-04 — Run the frozen weight candidate on the paper VM
+
+- Run the refitted T+1 price model, the T+5/T+10 cash scenarios and the existing T+30 recipe alongside the official comparator on the same 126 sessions.
+- Record pre-19:50 action receipts and reconcile both independent batches against official raw opening prices. Preserve missing and late slots, per-stock accuracy, both recalls and paired overlap diagnostics.
+
 ## 2026-12-04 — Recheck sealed horizon weights and source combinations
 
 - Reproduce the sealed horizon probabilities and audit every source weight and missing-input sensitivity.
