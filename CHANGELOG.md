@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-04 — Add the optimized local official paper protocol
+
+- Freeze a separate local 20:00 protocol with same-contract TX inputs, a pure-price fallback, and event-only cash adjustments for T+5 and T+10.
+- Keep the sealed T+30 recipe and record a matched same-batch comparator, independent delivery receipt, and full-grid settlement.
+- Verify the official runtime with historical source replays and an isolated local issue-to-settlement rehearsal.
+
 ## 2026-12-04 — Compare four-horizon models and evening inputs
 
 - Add fixed-ten walk-forward comparisons for market context, stock features, shared horizons, shallow trees, and return distributions.

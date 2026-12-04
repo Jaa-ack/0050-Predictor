@@ -27,7 +27,36 @@ sudo -u twquant-pilot env PYTHONPATH=/opt/twquant-opening-paper/app/src \
 
 本機網頁從同一工作目錄的 `results.json` 讀取發報彙總。架構圖的各個節點支援滑鼠移入、鍵盤聚焦和觸控點選，顯示詳情及相關資料路徑。預測、行情收件及模型版本都由命令列及私人帳本維護。
 
-## 凍結、發報與結算
+## 本機正式執行版 v2
+
+新版使用自己的凍結協定、收件目錄和發報帳本。以 19:50 為資料快照，20:00 生效。T+1 先取五分鐘內且已完成、已實收的同月臺指期一分鐘 K 線收盤，相對該契約當日日盤收盤，再依個股 beta 調整。缺近期 K 線時可使用實收 15:00 開盤 K 線，有效夜盤資料皆缺時使用純價量。T+5／T+10 保留純價量的既定校準，只在 `(T, 目標日]` 出現合格純現金股利時調整。T+30 使用同批封存配方。 [富果期貨一分鐘 K 線](https://developer.fugle.tw/docs/data-futopt/http-api/intraday/candles/) · [期交所日行情](https://www.taifex.com.tw/cht/3/futDailyMarketReport)
+
+`freeze` 建立新目錄，使用已通過稽核的歷史研究封存與未來 126 個交易日。2026/12/07 至 2027/06/18 是本機首批協定的發報區間。需要重新凍結時，請指定新目錄和未來的交易日。凍結與檢查均可離線執行。
+
+```bash
+root=artifacts/opening-paper-local-v2
+history=artifacts/direction-research-20261108/phase16/reference_inputs/response_lag2.parquet
+.venv/bin/python -m scripts.operate_opening_horizons_v2 --root "$root" freeze \
+  --research artifacts/opening-horizons-20261203-v3 \
+  --source-study artifacts/horizon-next/20261204-deep/sources \
+  --calendars artifacts/opening-capture/official-calendar-2026.json \
+              artifacts/opening-capture/official-calendar-2027.json \
+  --start 2026-12-07 --history "$history"
+pin=$(shasum -a 256 "$root/protocol.json" | cut -d ' ' -f 1)
+.venv/bin/python -m scripts.operate_opening_horizons_v2 --root "$root" check --pin "$pin" --history "$history"
+```
+
+交易日可手動執行 `collect-roster`（08:59 前）、`collect-market` 與 `collect-actions`（19:50 前）。`import-night --bundle <私人封包.json>` 匯入本機留存的兩份行情檔。封包含 `day`、`regular`、`night`。後兩者各包含同目錄內的 `file`、`sha256` 和帶時區的原始 `received_at`。`regular` 為期交所包含同月、同日正式日盤收盤的 CSV，`night` 為富果具體月契約的一分鐘夜盤 JSON。19:50 整點及之後的收件留作稽核，當批使用的輸入須在此之前收到。
+
+```bash
+.venv/bin/python -m scripts.operate_opening_horizons_v2 --root "$root" forecast --pin "$pin" --history "$history"
+.venv/bin/python -m scripts.operate_opening_horizons_v2 --root "$root" settle --pin "$pin"
+.venv/bin/python -m twquant --root "$root" serve --port 8000
+```
+
+`forecast` 在 19:50–20:00 內執行，首份完整批次和獨立收件時間保存在 `deliveries.sqlite`，同批含逐格封存對照。`settle` 只用已留存的官方行情，產生本機網頁所需的 `results.json`，以及含兩組覆蓋、召回、Brier、最弱五檔、日期區塊區間及長期限錯位診斷的私人 `evaluation.json`。 [本機重播結果](AUCTION_DIRECTION_SCOPE.md#20261204-本機正式執行版-v2-重播)
+
+## 既有 v1 的凍結、發報與結算
 
 1. 用 `scripts.research_opening_horizons` 重跑歷史模型並保存版本，或使用本機已驗證的既有回測封存。 [回測指令](AUCTION_DIRECTION_SCOPE.md#重跑)
 2. 使用 `freeze` 驗證模型指紋，匯入證交所年曆，將未來 126 個發報日及各期限目標日封存。下例把 2026/12/04 作為協定的預定首日；正式執行前以已授權的未來交易日為準。 [市場開休市日期](https://www.twse.com.tw/zh/trading/holiday.html)

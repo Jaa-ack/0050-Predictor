@@ -10,13 +10,15 @@
 
 20:00 執行入口沿用回測封存的模型。發報批次與獨立確認時間寫入私人帳本；各期限到期後用證交所原始開收盤評分，缺答、遲報與缺答案保留在分母。原始來源與逐檔發報留在本機，成果頁接收盤後彙總。
 
+本機正式執行版 v2 可另行凍結。T+1 使用 19:50 前的臺指期夜盤訊號與個股 beta，T+5／T+10 只對有合格實收公告的純除息格調整機率，T+30 沿用封存配方。兩套配方在同一私人批次保存，結算時逐格比較。 [本機操作與資料契約](docs/WEB_GUIDE.md#本機正式執行版-v2)
+
 ## 本機啟動
 
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install -e '.[dev]'
-.venv/bin/python -m twquant --root artifacts/opening-paper-202612 serve
-.venv/bin/python -m scripts.operate_opening_horizons --help
+.venv/bin/python -m twquant --root artifacts/opening-paper-local-v2 serve
+.venv/bin/python -m scripts.operate_opening_horizons_v2 --help
 ```
 
 開啟 <http://127.0.0.1:8000>。報表區在本機帳本產生結算後更新。每個操作及部署條件見 [操作與成果頁](docs/WEB_GUIDE.md)。
