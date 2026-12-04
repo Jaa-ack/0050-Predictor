@@ -5,6 +5,7 @@
 - Schedule V2 independently against the existing exchange calendar and shared immutable source receipts.
 - Compare actual delivery batches on their common slots and publish only aggregate outcomes to the existing private Site.
 - Retain V1 history, chart both strategies' daily calls, and show the V2 night-input fallback and common maturity scores.
+- Identify the authenticated VM publisher on private Site requests so it can reconcile existing aggregates before writing.
 
 ## 2026-12-04 — Add the optimized local official paper protocol
 

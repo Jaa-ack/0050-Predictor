@@ -38,6 +38,8 @@ def settled_results(opening_root, intraday_root, calendar, now):
 def publish(results, key, *, service_token=None, probe=False, version=1):
     http = build_opener(NoRedirect())
     access = {'OAI-Sites-Authorization':f'Bearer {service_token}'} if service_token else {}
+    if version == 3:
+        access['User-Agent'] = 'TWQuant-Paper-Publisher/3'
     if probe:
         pending = []
     else:
