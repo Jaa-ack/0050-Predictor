@@ -18,7 +18,7 @@ from scripts.research_opening_book import bar_receipts
 from twquant import horizon_weight_paper as weight
 from twquant.horizon_next.operations import deliver, locked, read, recover_committed, source_sha
 from twquant.horizon_next.receipts import digest, encoded, immutable_write
-from twquant.horizon_paper import LOCAL, cutoff_ns, make_predictions
+from twquant.horizon_paper import LOCAL, cutoff_ns, is_price, make_predictions
 from twquant.opening_compare import _save
 from twquant.opening_gap import _sha
 from twquant.opening_horizons import HORIZONS
@@ -102,7 +102,8 @@ def generate(runtime, reference, formal, candidate, history, day, verified):
         for ticker, value in zip(tickers, probability, strict=True):
             rows[ticker][h] = float(value)
     evidence = dict(snapshot=as_of.isoformat(), maturities=formal['targets'][day], prices=receipt['sha256'],
-                    price_receipt_at=receipt['received_at'], observed_price_rows=len(data),
+                    price_receipt_at=receipt['received_at'],
+                    observed_price_rows=sum(is_price(close) for close in closes.values()),
                     preview=preview_sha, cash_yields=cash_slots)
     return rows, thresholds, evidence
 

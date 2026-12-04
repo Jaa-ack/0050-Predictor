@@ -95,3 +95,28 @@ def test_private_issue_commits_once_with_a_real_ledger(tmp_path, monkeypatch):
     clock = cutoff_ns(day)
     with pytest.raises(ValueError, match='between 19:50 and 20:00'):
         operator.issue(*args)
+
+
+def test_raw_close_coverage_excludes_feature_rows_with_no_observed_price(tmp_path, monkeypatch):
+    from scripts import operate_horizon_weight_paper as operator
+
+    anchor = date(2026, 12, 4)
+    names = [str(i) for i in range(1000, 1050)]
+    model = dict(warmup='verified', price={'threshold': .5}, cash={})
+    formal = dict(choices={}, market_calendar=[str(anchor)], targets={str(anchor): {}})
+    monkeypatch.setattr(operator, '_sha', lambda _: 'verified')
+    timestamp = '2026-12-04T16:10:00+08:00'
+    monkeypatch.setattr(operator, 'bar_receipts', lambda *args: (
+        {anchor: {names[0]: (10., 10.)}}, {anchor: dict(received_at=timestamp, sha256='official')},
+    ))
+    monkeypatch.setattr(operator, 'forecast_frame', lambda *args: pd.DataFrame({'ticker': names}))
+    monkeypatch.setattr(operator.joblib, 'load', lambda _: {})
+    thresholds = dict.fromkeys(('1', '5', '10', '30'), .5)
+    monkeypatch.setattr(operator, 'make_predictions', lambda *args: (
+        {ticker: dict.fromkeys(thresholds, .5) for ticker in names}, thresholds,
+    ))
+    monkeypatch.setattr(operator.weight, 'price_probability', lambda data, model: np.full(len(data), .5))
+    rows, _, details = operator.generate(tmp_path, tmp_path, formal, model, tmp_path / 'history',
+                                         str(anchor), {'tickers': names})
+    assert len(rows) == 50
+    assert details['observed_price_rows'] == 1
