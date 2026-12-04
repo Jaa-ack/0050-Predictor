@@ -15,6 +15,13 @@
       "when": 1796277239000,
       "tag": "0001_horizon_results",
       "breakpoints": false
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796428800000,
+      "tag": "0002_horizon_strategy_results",
+      "breakpoints": false
     }
   ]
 }

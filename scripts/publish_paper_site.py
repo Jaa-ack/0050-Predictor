@@ -41,11 +41,12 @@ def publish(results, key, *, service_token=None, probe=False, version=1):
     if probe:
         pending = []
     else:
-        with http.open(Request(SITE+'/api/results',headers=access),timeout=12) as response:
+        query = '?strategies=all' if version == 3 else ''
+        with http.open(Request(SITE+'/api/results'+query,headers=access),timeout=12) as response:
             latest = json.load(response)['results']
-        known = {(row['date'],row['target']):row for row in latest}
+        known = {(row.get('strategy'),row['date'],row['target']):row for row in latest}
         pending = [row for row in results if any(
-            known.get((row['date'],row['target']),{}).get(k) != value for k,value in row.items())]
+            known.get((row.get('strategy'),row['date'],row['target']),{}).get(k) != value for k,value in row.items())]
     for start in range(0,len(pending) or 1,20):
         if not pending and not probe:
             break
@@ -54,7 +55,8 @@ def publish(results, key, *, service_token=None, probe=False, version=1):
         timestamp = str(int(time.time()))
         digest = hmac.new(key.encode(),timestamp.encode()+b'\n'+body,sha256).hexdigest()
         headers = {**access,'Content-Type':'application/json','X-Paper-Timestamp':timestamp,'X-Paper-Signature':digest}
-        request = Request(SITE+'/api/settlements',data=body,headers=headers,method='POST')
+        endpoint = '/api/strategy-settlements' if version == 3 else '/api/settlements'
+        request = Request(SITE+endpoint,data=body,headers=headers,method='POST')
         with http.open(request,timeout=20) as response:
             if json.load(response).get('accepted') != len(chunk):
                 raise ValueError('Site did not acknowledge the report')

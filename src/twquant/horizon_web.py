@@ -24,7 +24,7 @@ def create_horizon_app(root: Path, site: Path):
         return FileResponse(site/'showcase.js')
 
     @app.get('/api/results')
-    def results():
+    def results(strategies: str = ''):
         try:
             snapshot = json.loads((root/'results.json').read_bytes())
         except FileNotFoundError:
@@ -33,6 +33,13 @@ def create_horizon_app(root: Path, site: Path):
             raise HTTPException(503,'Paper aggregate is unavailable') from error
         if snapshot.get('evidence') != 'paper_delivery' or not isinstance(snapshot.get('results'),list):
             raise HTTPException(503,'Paper aggregate is unavailable')
+        if strategies == 'all':
+            try:
+                protocol = json.loads((root/'protocol.json').read_bytes())
+            except (OSError, ValueError):
+                protocol = {}
+            label = 'v2' if protocol.get('task') == '2000_future_open_above_anchor_close_v2' else 'v1'
+            return {'results': [dict(row, strategy=label) for row in snapshot['results']]}
         return {'results':snapshot['results']}
 
     return app

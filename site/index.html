@@ -28,25 +28,26 @@
 
     <section id="results" class="scoreboard" aria-labelledby="results-title">
       <header class="section-head">
-        <h2 id="results-title">最新交易日發報</h2>
+        <h2 id="results-title">V1／V2 正式發報</h2>
         <p id="latest-caption" aria-live="polite">正在讀取發報紀錄</p>
+        <label class="batch-picker" hidden>發報日 <select id="batch-day"></select></label>
       </header>
       <div class="results-grid" id="latest-results" aria-live="polite">
         <article class="result" data-target="1">
           <h3>T+1 · 隔日</h3><p>下一交易日開盤是否高於 T 日收盤？</p>
-          <strong data-score>—</strong><span data-status></span>
+          <dl class="strategy-pair"><div data-strategy="v1"><dt>V1</dt><dd data-score>—</dd><dd data-status></dd></div><div data-strategy="v2"><dt>V2</dt><dd data-score>—</dd><dd data-status></dd></div></dl>
         </article>
         <article class="result" data-target="5">
           <h3>T+5 · 第 5 日</h3><p>第 5 個交易日開盤是否高於 T 日收盤？</p>
-          <strong data-score>—</strong><span data-status></span>
+          <dl class="strategy-pair"><div data-strategy="v1"><dt>V1</dt><dd data-score>—</dd><dd data-status></dd></div><div data-strategy="v2"><dt>V2</dt><dd data-score>—</dd><dd data-status></dd></div></dl>
         </article>
         <article class="result" data-target="10">
           <h3>T+10 · 第 10 日</h3><p>第 10 個交易日開盤是否高於 T 日收盤？</p>
-          <strong data-score>—</strong><span data-status></span>
+          <dl class="strategy-pair"><div data-strategy="v1"><dt>V1</dt><dd data-score>—</dd><dd data-status></dd></div><div data-strategy="v2"><dt>V2</dt><dd data-score>—</dd><dd data-status></dd></div></dl>
         </article>
         <article class="result" data-target="30">
           <h3>T+30 · 第 30 日</h3><p>第 30 個交易日開盤是否高於 T 日收盤？</p>
-          <strong data-score>—</strong><span data-status></span>
+          <dl class="strategy-pair"><div data-strategy="v1"><dt>V1</dt><dd data-score>—</dd><dd data-status></dd></div><div data-strategy="v2"><dt>V2</dt><dd data-score>—</dd><dd data-status></dd></div></dl>
         </article>
       </div>
     </section>
@@ -138,17 +139,17 @@
     </section>
 
     <section id="track" class="track" aria-labelledby="track-title">
-      <header class="section-head"><h2 id="track-title">實際發報驗證</h2><p>各期限獨立累計已到期的批次。</p></header>
+      <header class="section-head"><h2 id="track-title">共同到期成績</h2><p>只納入兩版皆列入協定的同一發報日。缺答與遲報保留在 50 檔分母。</p></header>
       <div class="table-scroll" role="region" aria-label="累計發報驗證" tabindex="0">
         <table id="totals">
-          <thead><tr><th scope="col">期限</th><th scope="col">已到期批次</th><th scope="col">命中／應答</th><th scope="col">準確率</th><th scope="col">及時作答率</th></tr></thead>
-          <tbody><tr><td colspan="5">尚無已到期批次</td></tr></tbody>
+          <thead><tr><th scope="col">期限</th><th scope="col">共同到期日數</th><th scope="col">V1 命中率</th><th scope="col">V2 命中率</th><th scope="col">V2 命中差</th><th scope="col">V1／V2 及時覆蓋</th></tr></thead>
+          <tbody><tr><td colspan="6">尚無共同到期批次</td></tr></tbody>
         </table>
       </div>
       <details id="history" hidden>
         <summary>查看歷日發報</summary>
         <div class="table-scroll" role="region" aria-label="歷日發報" tabindex="0">
-          <table><thead><tr><th scope="col">發報日</th><th scope="col">T+1</th><th scope="col">T+5</th><th scope="col">T+10</th><th scope="col">T+30</th></tr></thead>
+          <table><thead><tr><th scope="col">發報日</th><th scope="col">策略</th><th scope="col">T+1</th><th scope="col">T+5</th><th scope="col">T+10</th><th scope="col">T+30</th></tr></thead>
           <tbody id="daily"></tbody></table>
         </div>
       </details>

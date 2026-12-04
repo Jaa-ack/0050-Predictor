@@ -1,5 +1,6 @@
 const targets = ['1','5','10','30'];
 const states = {settled:'已結算',pending:'待到期',missing_report:'缺報',late:'遲報',incomplete:'正式行情待齊'};
+const nightInputs = {beta:'夜盤 × 個股 beta',opening:'夜盤開盤備援',price_only:'純價量備援'};
 const $ = id => document.getElementById(id);
 const percent = (n,d) => d ? `${(100*n/d).toFixed(1)}%` : '—';
 
@@ -164,37 +165,52 @@ function score(result) {
 }
 
 function render(results) {
+  const strategies = ['v1','v2'];
+  results = results.map(item=>({...item,strategy:item.strategy ?? 'v1'}));
   const dates = [...new Set(results.map(item=>item.date))].sort();
-  const latest = dates.at(-1);
-  if (!latest) {
+  if (!dates.length) {
     $('latest-caption').textContent = '尚未收到實際發報資料。';
     return;
   }
-  const entries = new Map(results.map(item=>[`${item.date}|${item.target}`,item]));
-  $('latest-caption').textContent = `${latest} · 20:00 盤後批次`;
-  for (const card of $('latest-results').querySelectorAll('[data-target]')) {
-    const current = entries.get(`${latest}|${card.dataset.target}`);
-    card.querySelector('[data-score]').textContent = score(current);
-    card.querySelector('[data-status]').textContent = current
-      ? `${current.target_date} 到期 · 及時作答 ${current.answered}／${current.expected}${current.matured ? ` · ${states[current.state]}` : ''}`
-      : '尚無批次資料';
+  const entries = new Map(results.map(item=>[`${item.date}|${item.target}|${item.strategy}`,item]));
+  const get = (date,target,strategy) => entries.get(`${date}|${target}|${strategy}`);
+  function showDate(day) {
+    $('latest-caption').textContent = `${day} · 20:00 盤後批次`;
+    for (const card of $('latest-results').querySelectorAll('[data-target]')) {
+      for (const model of card.querySelectorAll('[data-strategy]')) {
+        const current = get(day,card.dataset.target,model.dataset.strategy);
+        model.querySelector('[data-score]').textContent = current?.predicted_up != null && !current.matured
+          ? `${current.predicted_up} 檔上漲` : score(current);
+        model.querySelector('[data-status]').textContent = current
+          ? [`${current.target_date} 到期`, `準時 ${current.answered}／${current.expected}`,
+            current.matured ? states[current.state] : null, nightInputs[current.night_input],
+            current.changed_calls != null ? `較 V1 改判 ${current.changed_calls} 檔` : null].filter(Boolean).join(' · ')
+          : '尚無此日批次';
+      }
+    }
   }
+  const selector=$('batch-day');
+  for (const day of [...dates].reverse()) selector.add(new Option(day,day));
+  selector.addEventListener('change',()=>showDate(selector.value));
+  selector.closest('label').hidden = dates.length < 2;
+  showDate(dates.at(-1));
   $('totals').tBodies[0].replaceChildren(...targets.map(target => {
-    const values = results.filter(r=>r.target===target && r.matured);
-    const total = values.reduce((sum,r)=>({
-      correct:sum.correct+r.correct, expected:sum.expected+r.expected, answered:sum.answered+r.answered
-    }),{correct:0,expected:0,answered:0});
-    return row([`T+${target}`,values.length,total.expected ? `${total.correct}／${total.expected}` : '—',
-      percent(total.correct,total.expected),percent(total.answered,total.expected)]);
+    const matched=dates.filter(day=>strategies.every(s=>get(day,target,s)?.matured));
+    const [before,after]=strategies.map(s=>matched.map(day=>get(day,target,s)).reduce((sum,r)=>({
+      correct:sum.correct+r.correct,expected:sum.expected+r.expected,answered:sum.answered+r.answered
+    }),{correct:0,expected:0,answered:0}));
+    const delta=after.correct-before.correct;
+    const rate=result=>result.expected ? `${percent(result.correct,result.expected)}（${result.correct}／${result.expected}）` : '—';
+    return row([`T+${target}`,matched.length,rate(before),rate(after),matched.length ? `${delta>0?'+':''}${delta} 格` : '—',
+      matched.length ? `${percent(before.answered,before.expected)}／${percent(after.answered,after.expected)}` : '—']);
   }));
-  $('daily').replaceChildren(...dates.reverse().map(day=>row([
-    day,...targets.map(target=>score(entries.get(`${day}|${target}`)))
-  ])));
+  $('daily').replaceChildren(...dates.reverse().flatMap(day=>strategies.filter(s=>targets.some(h=>get(day,h,s)))
+    .map(s=>row([day,s.toUpperCase(),...targets.map(h=>score(get(day,h,s)))]))));
   $('history').hidden = false;
 }
 
 try {
-  const response = await fetch('/api/results',{cache:'no-store'});
+  const response = await fetch('/api/results?strategies=all',{cache:'no-store'});
   if (!response.ok) throw new Error('results_unavailable');
   render((await response.json()).results);
 } catch {

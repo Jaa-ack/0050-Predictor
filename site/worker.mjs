@@ -1,4 +1,7 @@
 const CELLS = ['date','target','target_date','matured','state','expected','correct','answered','known'];
+const STRATEGY_CELLS = [...CELLS,'strategy','predicted_up','changed_calls','night_input'];
+const STRATEGIES = new Set(['v1','v2']);
+const NIGHT_INPUTS = new Set(['beta','opening','price_only']);
 const TARGETS = new Set(['1','5','10','30']);
 const STATES = new Set(['pending','settled','missing_report','late','incomplete']);
 const encode = new TextEncoder();
@@ -22,11 +25,14 @@ function validDate(value) {
 }
 
 export function parseBatch(batch, today) {
-  if (batch?.version !== 2 || Object.keys(batch).length !== 2 ||
+  if (![2,3].includes(batch?.version) || Object.keys(batch).length !== 2 ||
       !Array.isArray(batch.results) || batch.results.length > 20) throw new Error('invalid_batch');
+  const paired = batch.version === 3;
+  const fields = paired ? STRATEGY_CELLS : CELLS;
   const seen = new Set();
   for (const row of batch.results) {
-    if (!row || Object.keys(row).length !== CELLS.length || !CELLS.every(k => Object.hasOwn(row,k)) ||
+    const slot = `${row?.strategy ?? 'v1'}|${row?.date}|${row?.target}`;
+    if (!row || Object.keys(row).length !== fields.length || !fields.every(k => Object.hasOwn(row,k)) ||
         !validDate(row.date) || row.date < '2026-12-03' || row.date > today ||
         !validDate(row.target_date) || row.target_date <= row.date || typeof row.matured !== 'boolean' ||
         !TARGETS.has(row.target) || !STATES.has(row.state) || row.expected !== 50 ||
@@ -38,8 +44,13 @@ export function parseBatch(batch, today) {
         (['settled','incomplete'].includes(row.state) && !row.matured) ||
         (row.state === 'settled' && row.known !== 50) ||
         ((row.state === 'late' || row.state === 'missing_report') && row.answered !== 0) ||
-        seen.has(`${row.date}|${row.target}`)) throw new Error('invalid_result');
-    seen.add(`${row.date}|${row.target}`);
+        (paired && (!STRATEGIES.has(row.strategy) ||
+          !['predicted_up','changed_calls'].every(k => row[k] === null ||
+              (row.answered === 50 && Number.isInteger(row[k]) && row[k] >= 0 && row[k] <= row.answered)) ||
+          (row.night_input !== null && (row.strategy !== 'v2' || row.target !== '1' ||
+            row.answered !== 50 || !NIGHT_INPUTS.has(row.night_input))) ||
+          (row.strategy === 'v1' && row.changed_calls !== null))) || seen.has(slot)) throw new Error('invalid_result');
+    seen.add(slot);
   }
   return batch.results;
 }
@@ -65,42 +76,45 @@ async function bodyText(request) {
   return new TextDecoder('utf-8',{fatal:true}).decode(buffer.subarray(0,used));
 }
 
-async function save(request, env) {
+async function save(request, env, strategyEndpoint) {
   const timestamp = request.headers.get('X-Paper-Timestamp');
   const signature = request.headers.get('X-Paper-Signature');
-  if (!env.PAPER_WRITE_KEY || !/^\d{10}$/.test(timestamp ?? '') ||
+  const signingKey = strategyEndpoint ? env.PAPER_STRATEGY_WRITE_KEY : env.PAPER_WRITE_KEY;
+  if (!signingKey || !/^\d{10}$/.test(timestamp ?? '') ||
       Math.abs(Date.now()/1000-Number(timestamp)) > 300 || !/^[a-f0-9]{64}$/.test(signature ?? '')) {
     return json({error:'unauthorized'},401);
   }
   let text;
   try { text = await bodyText(request); } catch { return json({error:'invalid_body'},400); }
   const key = await crypto.subtle.importKey(
-    'raw',encode.encode(env.PAPER_WRITE_KEY),{name:'HMAC',hash:'SHA-256'},false,['verify']);
+    'raw',encode.encode(signingKey),{name:'HMAC',hash:'SHA-256'},false,['verify']);
   const bytes = Uint8Array.from(signature.match(/../g),v => parseInt(v,16));
   if (!await crypto.subtle.verify('HMAC',key,bytes,signedMessage(timestamp,text))) {
     return json({error:'unauthorized'},401);
   }
-  let rows;
+  let rows, paired;
   try {
-    rows = parseBatch(JSON.parse(text),new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'}).format(new Date()));
+    const batch = JSON.parse(text);
+    paired = batch.version === 3;
+    if (paired !== strategyEndpoint) throw new Error('unexpected_schema');
+    rows = parseBatch(batch,new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'}).format(new Date()));
   } catch {
     return json({error:'invalid_batch'},400);
   }
   try {
     const updated = new Date().toISOString();
-    const sql = `INSERT INTO horizon_results
-      (date,target,target_date,matured,state,expected,correct,answered,known,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)
-      ON CONFLICT(date,target) DO UPDATE SET target_date=excluded.target_date, matured=excluded.matured,
-        state=excluded.state, correct=excluded.correct,
-        answered=excluded.answered, known=excluded.known, updated_at=excluded.updated_at
-      WHERE horizon_results.target_date <> excluded.target_date OR horizon_results.matured <> excluded.matured
-         OR horizon_results.state <> excluded.state OR horizon_results.correct <> excluded.correct
-         OR horizon_results.answered <> excluded.answered OR horizon_results.known <> excluded.known`;
+    const table = paired ? 'horizon_strategy_results' : 'horizon_results';
+    const fields = paired ? STRATEGY_CELLS : CELLS;
+    const identity = paired ? ['strategy','date','target'] : ['date','target'];
+    const updates = fields.filter(k=>!identity.includes(k));
+    const sql = `INSERT INTO ${table} (${fields.join(',')},updated_at) VALUES (${[...fields,'updated_at'].map(()=>'?').join(',')})
+      ON CONFLICT(${identity.join(',')}) DO UPDATE SET ${updates.map(k=>`${k}=excluded.${k}`).join(',')},updated_at=excluded.updated_at
+      WHERE ${updates.map(k=>`${table}.${k} IS NOT excluded.${k}`).join(' OR ')}`;
     if (rows.length) {
       await env.DB.batch(rows.map(row => env.DB.prepare(sql).bind(
-        ...CELLS.map(k => k === 'matured' ? Number(row[k]) : row[k]),updated)));
+        ...fields.map(k => k === 'matured' ? Number(row[k]) : row[k]),updated)));
     } else {
-      await env.DB.prepare('SELECT count(*) AS records FROM horizon_results').first();
+      await env.DB.prepare(`SELECT count(*) AS records FROM ${table}`).first();
     }
     return json({accepted:rows.length});
   } catch {
@@ -110,13 +124,21 @@ async function save(request, env) {
 
 export default {
   async fetch(request, env) {
-    const path = new URL(request.url).pathname;
-    if (path === '/api/settlements' && request.method === 'POST') return save(request,env);
+    const url = new URL(request.url);
+    const path = url.pathname;
+    if (path === '/api/settlements' && request.method === 'POST') return save(request,env,false);
+    if (path === '/api/strategy-settlements' && request.method === 'POST') return save(request,env,true);
     if (request.method !== 'GET') return json({error:'method'},405);
     if (path === '/api/results') {
       try {
-        const {results} = await env.DB.prepare(
-          'SELECT date,target,target_date,matured,state,expected,correct,answered,known,updated_at FROM horizon_results ORDER BY date,target').all();
+        const all = url.searchParams.get('strategies') === 'all';
+        const legacy = `SELECT ${CELLS.join(',')},'v1' AS strategy,NULL AS predicted_up,NULL AS changed_calls,NULL AS night_input,updated_at
+          FROM horizon_results old WHERE NOT EXISTS (SELECT 1 FROM horizon_strategy_results newer
+            WHERE newer.strategy='v1' AND newer.date=old.date AND newer.target=old.target)`;
+        const paired = `SELECT ${STRATEGY_CELLS.join(',')},updated_at FROM horizon_strategy_results`;
+        const columns = (all ? STRATEGY_CELLS : CELLS).join(',');
+        const {results} = await env.DB.prepare(`SELECT ${columns},updated_at FROM (${paired} UNION ALL ${legacy})
+          ${all ? '' : "WHERE strategy='v1'"} ORDER BY date,CAST(target AS INTEGER),strategy`).all();
         return json({results:results.map(row => ({...row,matured:Boolean(row.matured)}))});
       } catch { return json({error:'storage_unavailable'},503); }
     }

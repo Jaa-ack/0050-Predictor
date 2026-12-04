@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-05 — Run V1 and V2 in parallel on the paper VM
+
+- Schedule V2 independently against the existing exchange calendar and shared immutable source receipts.
+- Compare actual delivery batches on their common slots and publish only aggregate outcomes to the existing private Site.
+- Retain V1 history, chart both strategies' daily calls, and show the V2 night-input fallback and common maturity scores.
+
 ## 2026-12-04 — Add the optimized local official paper protocol
 
 - Freeze a separate local 20:00 protocol with same-contract TX inputs, a pure-price fallback, and event-only cash adjustments for T+5 and T+10.
