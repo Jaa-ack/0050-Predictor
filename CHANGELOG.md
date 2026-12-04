@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-04 — Compare four-horizon models and evening inputs
+
+- Add fixed-ten walk-forward comparisons for market context, stock features, shared horizons, shallow trees, and return distributions.
+- Compare the first TX evening trade with 19:50 and 19:55 snapshots, and isolate the cash-event effect with the original calibration held fixed.
+- Preserve the full historical grids, missing outcomes, chronology checks, and paired score intervals in private research outputs.
+
 ## 2026-12-04 — Run the frozen weight candidate on the paper VM
 
 - Run the refitted T+1 price model, the T+5/T+10 cash scenarios and the existing T+30 recipe alongside the official comparator on the same 126 sessions.
