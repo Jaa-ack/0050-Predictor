@@ -38,8 +38,8 @@ def test_strategy_publisher_identifies_the_authenticated_client(monkeypatch):
             assert json.loads(request.data) == {'version': 3, 'results': [row]}
             return BytesIO(b'{"accepted":1}')
 
-    row = dict(strategy='v1', date='2026-12-04', target='1', maturity='2026-12-07',
-               state='pending', expected=50, answered=50, known=0, correct=0,
+    row = dict(strategy='v1', date='2026-12-04', target='1', target_date='2026-12-07',
+               matured=False, state='pending', expected=50, answered=50, known=0, correct=0,
                predicted_up=50, changed_calls=None, night_input=None)
     monkeypatch.setattr(publish_paper_site, 'build_opener', lambda _: Site())
     assert publish_paper_site.publish([row], 'test-key', service_token='test-credential', version=3) == 1
