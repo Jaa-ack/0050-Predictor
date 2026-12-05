@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-05 — Add standalone 5-direction factorial optimization and unified optimal backtest
+
+- Add the independent `twquant.horizon_structural_combo` module and `scripts.research_horizon_structural_combo` runner evaluating all $2^5 = 32$ exact subsets of five causal optimization modules (A: enhanced OHLCV closing-microstructure proxies, B: roll-free TAIFEX 13:30→13:45 basis & evening/night structure, C: strictly T−1 lagged institutional/margin flows & PIT US/macro context, D: de-biased zero-intercept sector rotation, Fixed-10 downside stress filter & live quantile L1 regularization, E: shock/calm heterogeneity, $R^2$-stabilized beta, mild Group DRO & RFF blend) plus Student-t, Quantile-CRPS, and BIN log-odds ensemble cross-checks without touching any existing strategy, tool, or frozen protocol.
+- Verify 57,727,548-cell causal prefix invariance across all 111 features, Fixed-10 external-perturbation isolation (`atol=1e-12`), strict T−1 institutional/margin lag enforcement, and full dev-selected unified optimal backtests logged privately under `artifacts/horizon-next/structural-combo-20261205/`.
+- Document exact 16-pair factorial main effects and backtest accuracy/Brier outcomes in `docs/AUCTION_DIRECTION_SCOPE.md`.
+
 ## 2026-12-05 — Add standalone structural multi-horizon strategy and ablations
 
 - Add the independent `twquant.horizon_structural` strategy and `scripts.research_horizon_structural` multi-dimensional ablation runner without modifying any existing strategy, tool, or frozen protocol.
