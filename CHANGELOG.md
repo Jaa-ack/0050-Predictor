@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-05 — Freeze and deploy parallel V3 strategy to the paper VM
+
+- Add standalone zero-pickle portable V3 model export/inference and official public live feed parsers (`twquant.horizon_v3`: TAIFEX OpenAPI `DailyMarketReportFut`, TAIFEX MIS live `TXF/EXF` night quotes, strictly T−1 TWSE `T86` and `MI_MARGN`, and UTC-gated Yahoo PIT macro/US series) plus independent VM freeze/operations/rehearsal/3-way-settlement runner (`scripts.parallel_horizon_paper_v3`) without touching V1 or V2.
+- Export and 25,200-slot parity-verify the Fixed-10 DEV-Brier #1 per-horizon V3 champion (`v3_portable.json`, 496 KB pure JSON), stage it on `telegram-reminder-vm` under `/opt/twquant-opening-paper-v3/` for the 126 trading sessions `2026-12-07..2027-06-18` (126/126 common with V2, 125/126 common with V1), verify live `2026-12-04` rehearsal (6.82s, 200 slots, zero ledger contamination), and activate five staggered hardened systemd timers (`twquant-horizon-v3-{roster,aux,night,forecast,settle}.timer`).
+
 ## 2026-12-05 — Add standalone 5-direction factorial optimization and unified optimal backtest
 
 - Add the independent `twquant.horizon_structural_combo` module and `scripts.research_horizon_structural_combo` runner evaluating all $2^5 = 32$ exact subsets of five causal optimization modules (A: enhanced OHLCV closing-microstructure proxies, B: roll-free TAIFEX 13:30→13:45 basis & evening/night structure, C: strictly T−1 lagged institutional/margin flows & PIT US/macro context, D: de-biased zero-intercept sector rotation, Fixed-10 downside stress filter & live quantile L1 regularization, E: shock/calm heterogeneity, $R^2$-stabilized beta, mild Group DRO & RFF blend) plus Student-t, Quantile-CRPS, and BIN log-odds ensemble cross-checks without touching any existing strategy, tool, or frozen protocol.

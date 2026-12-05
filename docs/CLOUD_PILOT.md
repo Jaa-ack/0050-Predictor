@@ -1,5 +1,21 @@
 # 0050 Predict 的 VM 收件與驗證
 
+## 2026-12-05 V3 獨立並行紙上發報（與 V1／V2 共同運作）
+
+V3 採用五方向排列組合消融中各期限固定十檔開發折 Brier 第一名架構（T+1 為 `OPT_BIN_ENSEMBLE`、T+5／T+10 為修正 L1 之 `QCRPS__A+C+D+E` 疊加零參數物理除息門檻、T+30 為 `OPT_BIN_ENSEMBLE`），以跨 Python 版本零 Pickle 之純 JSON 凍結模型（`v3_model.json`，SHA-256 `72d00cdb716a97fa59f2d511f3b74a2d4cdf7786153ef94099aa3d263d30e18a`，496 KB）部署至獨立目錄 `/opt/twquant-opening-paper-v3/`，完全不影響 V1、V2 與既有權重候選的帳本、模型與排程。
+
+凍結協定（SHA-256 `9570dca4eb9ae5c3223d06849bd98eeba2b0e727540225da6f3d5847e9d83c04`）與 V2 完全對齊同一 126 個預定交易日（**2026/12/07 至 2027/06/18**，與 V1 有 125 個共同發報日），共用 V1 的暖身行情、證交所日行情、已驗證元大 50 檔名單與除息預告，並另以官方公開端點即時收集期交所日盤／前一夜盤（`DailyMarketReportFut`）、19:50 前即時夜盤報價（TAIFEX MIS `TXF/EXF`）、嚴格 T−1 滯後之證交所 `T86` 法人與 `MI_MARGN` 融資融券，以及 Yahoo PIT 美股／總經序列；任一輔助來源暫時缺件時皆以固定十檔訓練中位數優雅退回，不中斷 20:00 完整 200 格發報。
+
+| 臺北時間 | V3 獨立排程（與 V1／V2 錯峰） |
+|---|---|
+| 08:42、08:54 | `twquant-horizon-v3-roster.timer` 共用並核驗當日 50 檔名單，缺件時補收 |
+| 19:36、19:41 | `twquant-horizon-v3-aux.timer` 收取期交所日盤／前夜盤、嚴格 T−1 法人與融資融券、Yahoo PIT 宏觀與除息預告 |
+| 19:46:30、19:48:30 | `twquant-horizon-v3-night.timer` 於 19:50 截止前收取期交所 MIS 即時 `TXF/EXF` 夜盤開盤與最新報價 |
+| 19:52:00、19:56:30 | `twquant-horizon-v3-forecast.timer` 計算 200 格預測並寫入獨立 `/opt/twquant-opening-paper-v3/runtime/deliveries.sqlite`，20:00 生效 |
+| 16:31、18:49、20:24 | `twquant-horizon-v3-settle.timer` 結算 V3 並輸出三方對照（V3 vs V1、V3 vs V2）至私人 `evaluation.json` 與 `results.json` |
+
+部署前已於 VM 透過 `twquant-pilot` 實測完成：① 12 日歷史 T−1 `T86`／`MI_MARGN`、2026/12/04 期交所 16 筆日／夜盤與 8/8 項 Yahoo 宏觀收件全部就緒；② `2026/12/04` 真實數據隔離演練（零寫入正式帳本）耗時 **6.82 秒**、產出完整 200 格有界機率並套用 T+5／T+10 物理除息格；③ 實際啟動 `twquant-horizon-v3-settle.service` 於 `ProtectSystem=strict` 沙箱下正常退出（3.86 秒 CPU，0 筆未到期列）。現有私人成果站（`site/worker.mjs`）目前僅接受 `v1`／`v2`，故 V3 結算與三方配對結果獨立保存在 VM `/opt/twquant-opening-paper-v3/runtime/`，不干擾既有 V2 上站排程。
+
 ## 2026-12-05 V1／V2 並行紙上發報
 
 V1 延續從 2026/12/04 起的凍結協定。V2 使用 `/opt/twquant-opening-paper-v2/runtime` 的獨立帳本及協定，預定從 2026/12/07 起發 126 批，最後一個發報日為 2027/06/18。現有兩份協定包含 125 個共同發報日。兩版使用相同的 VM 暖身行情，並核對原始收盤、目標日正式開盤和已驗證名單。V1 與既有權重候選的帳本及排程各自保留。
