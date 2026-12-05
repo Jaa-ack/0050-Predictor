@@ -32,6 +32,10 @@ test('the architecture section provides a V1/V2/V3 switcher with focusable expla
   for (const strategy of ['v1','v2','v3']) {
     assert.match(page, new RegExp(`role="tab"[^>]*data-arch-tab="${strategy}"`));
     const panel = page.match(new RegExp(`<div[^>]*data-arch-panel="${strategy}"[^>]*>([\\s\\S]*?)</div>\\s*(?=<!-- end-arch-panel-${strategy} -->)`))?.[1] ?? '';
+    const overview = panel.match(/<dl class="arch-overview">([\s\S]*?)<\/dl>/);
+    assert.ok(overview && overview.index < panel.indexOf('<figure'));
+    assert.deepEqual([...overview[1].matchAll(/<dt>([^<]+)<\/dt>/g)].map(([,label])=>label),
+      ['資料來源','核心模型','判定門檻','除息與備援']);
     const diagram = panel.match(/<figure class="network"[\s\S]*?<\/figure>/)?.[0] ?? '';
     assert.ok(diagram.length > 0, `Missing network figure for ${strategy}`);
     const boxes = [...diagram.matchAll(/<button[^>]*data-node="([^"]+)"[^>]*data-detail="([^"]+)"/g)];
@@ -49,6 +53,8 @@ test('the architecture section provides a V1/V2/V3 switcher with focusable expla
   }
   const domIds = [...page.matchAll(/\sid="([^"]+)"/g)].map(([,id])=>id);
   assert.equal(new Set(domIds).size, domIds.length, 'Duplicate DOM id attributes found in site/index.html');
+  assert.match(page, /<details class="research-extension">[\s\S]*?59\.17%[\s\S]*?52\.74%[\s\S]*?60\.21%[\s\S]*?IX0001[\s\S]*?69\.84%/);
+  assert.match(page, /aria-label="V3 五方向採納矩陣"/);
 });
 
 test('the public result contract accepts aggregate counts and rejects a ticker or future date', () => {
@@ -149,7 +155,9 @@ test('migration 0003 preserves existing V1 and V2 rows when upgrading to V3 sche
   storage.exec(`INSERT INTO horizon_strategy_results VALUES
     ('v1','2026-12-04','1','2026-12-07',0,'pending',50,0,50,0,46,NULL,NULL,'2026-12-04T12:00:00Z'),
     ('v2','2026-12-04','1','2026-12-07',0,'pending',50,0,50,0,43,3,'price_only','2026-12-04T12:00:00Z')`);
+  const saved = storage.prepare('SELECT * FROM horizon_strategy_results ORDER BY strategy').all();
   storage.exec(readFileSync(new URL('../site/drizzle/0003_horizon_strategy_results_v3.sql',import.meta.url),'utf8'));
+  assert.deepEqual(storage.prepare('SELECT * FROM horizon_strategy_results ORDER BY strategy').all(),saved);
   storage.exec(`INSERT INTO horizon_strategy_results VALUES
     ('v3','2026-12-04','1','2026-12-07',0,'pending',50,0,50,0,41,5,'taifex_mis','2026-12-04T12:00:00Z')`);
   const rows = storage.prepare('SELECT strategy, changed_calls, night_input FROM horizon_strategy_results ORDER BY strategy').all();
@@ -161,7 +169,9 @@ test('migration 0003 preserves existing V1 and V2 rows when upgrading to V3 sche
   assert.throws(()=>storage.exec(`INSERT INTO horizon_strategy_results VALUES
     ('v3','2026-12-04','5','2026-12-11',0,'pending',50,0,50,0,41,5,'taifex_mis','2026-12-04T12:00:00Z')`));
   assert.throws(()=>storage.exec(`INSERT INTO horizon_strategy_results VALUES
-    ('v3','2026-12-04','1','2026-12-07',0,'pending',50,0,50,0,41,5,'beta','2026-12-04T12:00:00Z')`));
+    ('v3','2026-12-07','1','2026-12-08',0,'pending',50,0,50,0,41,5,'beta','2026-12-07T12:00:00Z')`));
+  storage.exec(`INSERT INTO horizon_strategy_results VALUES
+    ('v3','2026-12-07','1','2026-12-08',0,'pending',50,0,50,0,41,5,'missing','2026-12-07T12:00:00Z')`);
 });
 
 test('showcase.js renders V1/V2/V3 results, switches architecture panels, and draws wires cleanly', async t => {
@@ -285,6 +295,9 @@ test('showcase.js renders V1/V2/V3 results, switches architecture panels, and dr
 
   // Build results & track scaffolding matching site/index.html
   root.append(reg(new FakeEl('p', {id:'latest-caption'})));
+  root.append(reg(new FakeEl('time', {id:'last-sync'})));
+  root.append(reg(new FakeEl('span', {id:'track-scope'})));
+  root.append(reg(new FakeEl('span', {id:'track-progress'})));
   const pickerLabel = new FakeEl('label', {hidden:''});
   const batchSelect = reg(new FakeEl('select', {id:'batch-day'}));
   pickerLabel.append(batchSelect);
@@ -355,9 +368,14 @@ test('showcase.js renders V1/V2/V3 results, switches architecture panels, and dr
     createElement: tag => new FakeEl(tag),
     addEventListener(type, fn) { root.addEventListener(type, fn); },
   };
+  const browserEvents = new FakeEl('window');
+  const hashes = [];
   const fakeWin = {
     devicePixelRatio: 1,
-    addEventListener() {},
+    location: {hash:'#method-v2'},
+    history: {replaceState(state, title, hash) { hashes.push(hash); fakeWin.location.hash=hash; }},
+    matchMedia: () => ({matches:false}),
+    addEventListener: browserEvents.addEventListener.bind(browserEvents),
   };
   const payload = {
     results: [
@@ -369,6 +387,11 @@ test('showcase.js renders V1/V2/V3 results, switches architecture panels, and dr
       {strategy:'v3',date:'2026-12-08',target:'1',target_date:'2026-12-09',matured:false,state:'pending',expected:50,correct:0,answered:50,known:0,predicted_up:31,changed_calls:11,night_input:'taifex_mis'},
     ],
   };
+  payload.results[0].updated_at = '2026-12-08T16:30:07.000Z';
+  payload.results[5].updated_at = '2026-12-08T12:00:00.000Z';
+  payload.results.push(...payload.results.slice(0,3).flatMap(item=>['5','10','30'].map(target=>({
+    ...item, target, target_date:'2026-12-18', night_input:null,
+  }))));
 
   const saved = {
     document: globalThis.document,
@@ -394,7 +417,10 @@ test('showcase.js renders V1/V2/V3 results, switches architecture panels, and dr
 
   await import(`../site/showcase.js?domtest=${Date.now()}`);
 
-  // 1. Default V3 tab active, wires drawn on V3 canvas, V1/V2 hidden
+  assert.equal(byId.get('arch-panel-v2').hidden, false);
+  assert.ok(draws.v2 > 0, 'Expected V2 canvas wires to draw on deep link');
+  fakeWin.location.hash = '#method-v3';
+  browserEvents.dispatch('hashchange');
   assert.equal(byId.get('arch-panel-v3').hidden, false);
   assert.equal(byId.get('arch-panel-v1').hidden, true);
   assert.equal(byId.get('arch-panel-v2').hidden, true);
@@ -410,6 +436,7 @@ test('showcase.js renders V1/V2/V3 results, switches architecture panels, and dr
   assert.equal(byId.get('arch-panel-v1').hidden, false);
   assert.equal(byId.get('arch-panel-v3').hidden, true);
   assert.equal(byId.get('arch-tab-v1').getAttribute('aria-selected'), 'true');
+  assert.deepEqual(hashes, ['#method-v1']);
   assert.ok(draws.v1 > 0, 'Expected V1 canvas wires to draw after tab switch');
 
   // 3. ArrowRight keyboard navigation moves V1 -> V2 and draws V2 wires
@@ -417,14 +444,21 @@ test('showcase.js renders V1/V2/V3 results, switches architecture panels, and dr
   assert.equal(byId.get('arch-panel-v2').hidden, false);
   assert.equal(byId.get('arch-tab-v2').getAttribute('aria-selected'), 'true');
   assert.ok(draws.v2 > 0, 'Expected V2 canvas wires to draw after keyboard switch');
+  assert.equal(fakeWin.location.hash, '#method-v2');
+  fakeWin.location.hash = '#method-v3';
+  browserEvents.dispatch('hashchange');
+  assert.equal(byId.get('arch-tab-v3').getAttribute('aria-selected'), 'true');
 
   // 4. Scoreboard displays latest date (2026-12-08) across V1/V2/V3 with V3 TAIFEX MIS badge
   assert.equal(byId.get('latest-caption').textContent, '2026-12-08 · 20:00 盤後批次');
+  assert.equal(byId.get('last-sync').textContent, '2026/12/09 00:30:07');
+  assert.equal(byId.get('track-scope').textContent, 'V1／V2／V3 三方共同到期');
+  assert.equal(byId.get('track-progress').textContent, '1／126 日');
   const t1Card = latestResults.querySelectorAll('[data-target]')[0];
   const v3Slot = t1Card.querySelectorAll('[data-strategy]')[2];
   assert.equal(v3Slot.querySelector('[data-score]').textContent, '31 檔上漲');
-  assert.match(v3Slot.querySelector('[data-status]').textContent, /期交所即時夜盤（TXF／EXF）/);
-  assert.match(v3Slot.querySelector('[data-status]').textContent, /較 V1 改判 11 檔/);
+  assert.deepEqual(v3Slot.querySelector('[data-status]').children.map(c=>c.textContent),
+    ['2026-12-09 到期','準時 50／50','待到期','期交所 MIS','較 V1 改判 11 檔']);
 
   // 5. Switching batch selector to 2026-12-07 shows settled V1/V2/V3 scores
   batchSelect.value = '2026-12-07';
@@ -443,4 +477,15 @@ test('showcase.js renders V1/V2/V3 results, switches architecture panels, and dr
     '100.0%／100.0%／100.0%',
   ]);
   assert.equal(byId.get('daily').children.length, 6);
+
+  payload.results = payload.results.filter(item=>item.strategy!=='v3');
+  await import('../site/showcase.js?domtest=paired');
+  assert.equal(byId.get('track-scope').textContent, 'V1／V2 共同到期（待 V3 首筆入帳）');
+  assert.equal(byId.get('track-progress').textContent, '1／126 日');
+  assert.equal(totals.tBodies[0].children[0].children[4].textContent, '—');
+
+  payload.results = payload.results.filter(item=>item.strategy==='v1');
+  await import('../site/showcase.js?domtest=baseline-only');
+  assert.equal(byId.get('track-progress').textContent, '0／126 日');
+  assert.equal(totals.tBodies[0].children[0].children[1].textContent, 0);
 });

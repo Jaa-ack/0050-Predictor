@@ -1,15 +1,20 @@
 const targets = ['1','5','10','30'];
 const allStrategies = ['v1','v2','v3'];
+const protocolDays = 126;
 const states = {settled:'已結算',pending:'待到期',missing_report:'缺報',late:'遲報',incomplete:'正式行情待齊'};
 const nightInputs = {
-  beta:'夜盤 × 個股 beta',
-  opening:'夜盤開盤備援',
+  beta:'夜盤 Beta',
+  opening:'夜盤補值',
   price_only:'純價量備援',
-  taifex_mis:'期交所即時夜盤（TXF／EXF）',
+  taifex_mis:'期交所 MIS',
   missing:'夜盤缺件（歷史中位數備援）',
 };
 const $ = id => document.getElementById(id);
 const percent = (n,d) => d ? `${(100*n/d).toFixed(1)}%` : '—';
+const taipeiTime = new Intl.DateTimeFormat('zh-TW', {
+  timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',
+  hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',
+});
 
 function wireDiagram(diagram) {
   const grid = diagram.querySelector('.network-grid');
@@ -58,16 +63,18 @@ function wireDiagram(diagram) {
     canvas.height = Math.round(frame.height*scale);
     ink.setTransform(scale,0,0,scale,0,0);
     ink.clearRect(0,0,frame.width,frame.height);
+    const stacked = window.matchMedia('(max-width: 750px)').matches;
     for (const edge of edges) {
       if (!grid.contains(edge.from) || !grid.contains(edge.to)) continue;
       const a = edge.from.getBoundingClientRect();
       const b = edge.to.getBoundingClientRect();
+      const vertical = stacked && (a.bottom <= b.top || b.bottom <= a.top);
+      const down = a.top <= b.top;
       const side = Math.abs(a.left-b.left)<2;
-      const x1 = a.right-frame.left;
-      const x2 = (side ? b.right : b.left)-frame.left;
-      const y1 = a.top+a.height/2-frame.top;
-      const y2 = b.top+b.height/2-frame.top;
-      const bend = side ? x1+12 : (x1+x2)/2;
+      const x1 = (vertical ? a.left+a.width/2 : a.right)-frame.left;
+      const x2 = (vertical ? b.left+b.width/2 : (side ? b.right : b.left))-frame.left;
+      const y1 = (vertical ? (down ? a.bottom : a.top) : a.top+a.height/2)-frame.top;
+      const y2 = (vertical ? (down ? b.top : b.bottom) : b.top+b.height/2)-frame.top;
       const optional = edge.from.matches('.optional-node,.training-node');
       const glow = related.has(edge);
       ink.strokeStyle = optional ? (glow ? '#e8ca8e' : '#a58e60') : (glow ? '#a5f1cf' : '#6a9989');
@@ -75,15 +82,22 @@ function wireDiagram(diagram) {
       ink.setLineDash(optional ? [4,4] : []);
       ink.beginPath();
       ink.moveTo(x1,y1);
-      ink.bezierCurveTo(bend,y1,bend,y2,x2,y2);
+      if (vertical) {
+        const middle = (y1+y2)/2;
+        ink.bezierCurveTo(x1,middle,x2,middle,x2,y2);
+      } else {
+        const bend = side ? x1+12 : (x1+x2)/2;
+        ink.bezierCurveTo(bend,y1,bend,y2,x2,y2);
+      }
       ink.stroke();
       if (glow) {
-        const tip = side ? x2+5 : x2-5;
+        const tipX = x2+(vertical ? 0 : (side ? 5 : -5));
+        const tipY = y2+(vertical ? (down ? -5 : 5) : 0);
         ink.setLineDash([]);
         ink.beginPath();
-        ink.moveTo(tip,y2-3);
+        ink.moveTo(tipX-(vertical ? 3 : 0),tipY-(vertical ? 0 : 3));
         ink.lineTo(x2,y2);
-        ink.lineTo(tip,y2+3);
+        ink.lineTo(tipX+(vertical ? 3 : 0),tipY+(vertical ? 0 : 3));
         ink.stroke();
       }
     }
@@ -162,7 +176,7 @@ function wireArchitectureSwitcher() {
     {panel,diagram:wireDiagram(panel.querySelector('figure.network'))},
   ]));
 
-  function select(strategy, focusTab=false) {
+  function select(strategy, {focusTab=false, remember=false}={}) {
     if (!panels.has(strategy)) return;
     for (const tab of tabs) {
       const selected = tab.dataset.archTab === strategy;
@@ -172,32 +186,33 @@ function wireArchitectureSwitcher() {
     }
     for (const [key,entry] of panels.entries()) {
       const active = key === strategy;
-      if (!active) entry.diagram.reset();
       entry.panel.hidden = !active;
+      if (!active) entry.diagram.reset();
       if (active) requestAnimationFrame(()=>entry.diagram.draw());
+    }
+    const hash = `#method-${strategy}`;
+    if (remember && window.location.hash !== hash) {
+      window.history.replaceState(window.history.state,'',hash);
     }
   }
 
   for (const [index,tab] of tabs.entries()) {
-    tab.addEventListener('click',()=>select(tab.dataset.archTab));
+    tab.addEventListener('click',()=>select(tab.dataset.archTab,{remember:true}));
     tab.addEventListener('keydown',event=>{
-      if (event.key==='ArrowRight') {
-        event.preventDefault();
-        select(tabs[(index+1)%tabs.length].dataset.archTab,true);
-      } else if (event.key==='ArrowLeft') {
-        event.preventDefault();
-        select(tabs[(index-1+tabs.length)%tabs.length].dataset.archTab,true);
-      } else if (event.key==='Home') {
-        event.preventDefault();
-        select(tabs[0].dataset.archTab,true);
-      } else if (event.key==='End') {
-        event.preventDefault();
-        select(tabs.at(-1).dataset.archTab,true);
-      }
+      const next = {
+        ArrowRight:tabs[(index+1)%tabs.length],
+        ArrowLeft:tabs[(index-1+tabs.length)%tabs.length],
+        Home:tabs[0],End:tabs.at(-1),
+      }[event.key];
+      if (!next?.dataset) return;
+      event.preventDefault();
+      select(next.dataset.archTab,{focusTab:true,remember:true});
     });
   }
+  const fromHash = ()=>window.location.hash.match(/^#method-(v[123])$/)?.[1];
   const initial = tabs.find(tab=>tab.getAttribute('aria-selected')==='true')?.dataset.archTab ?? tabs[0]?.dataset.archTab;
-  if (initial) select(initial);
+  select(fromHash() ?? initial);
+  window.addEventListener('hashchange',()=>select(fromHash()));
 }
 
 wireArchitectureSwitcher();
@@ -217,14 +232,42 @@ function score(result) {
   return result?.matured ? `${result.correct}／${result.expected}` : (states[result?.state] ?? '—');
 }
 
+function showSyncTime(results) {
+  const latest = Math.max(...results.map(item=>Date.parse(item.updated_at)).filter(Number.isFinite));
+  const time = $('last-sync');
+  if (Number.isFinite(latest)) {
+    time.dateTime = new Date(latest).toISOString();
+    time.textContent = taipeiTime.format(latest);
+  }
+}
+
+function slotBadges(current) {
+  const labels = current ? [
+    ['meta',`${current.target_date} 到期`],
+    ['meta',`準時 ${current.answered}／${current.expected}`],
+    [current.state,states[current.state]],
+    ['source',nightInputs[current.night_input]],
+    ['change',current.changed_calls == null ? null : `較 V1 改判 ${current.changed_calls} 檔`],
+  ] : [['meta','尚無此日批次']];
+  return labels.filter(([,label])=>label).map(([kind,label])=>{
+    const badge = document.createElement('span');
+    badge.className = `result-badge badge-${kind}`;
+    badge.textContent = label;
+    return badge;
+  });
+}
+
 function render(results) {
   results = results.map(item=>({...item,strategy:item.strategy ?? 'v1'}));
+  showSyncTime(results);
+  const hasV3 = results.some(item=>item.strategy==='v3');
+  const compare = hasV3 ? allStrategies : ['v1','v2'];
+  $('track-scope').textContent = hasV3 ? 'V1／V2／V3 三方共同到期' : 'V1／V2 共同到期（待 V3 首筆入帳）';
   const dates = [...new Set(results.map(item=>item.date))].sort();
   if (!dates.length) {
     $('latest-caption').textContent = '尚未收到實際發報資料。';
     return;
   }
-  const present = allStrategies.filter(s=>results.some(item=>item.strategy===s));
   const entries = new Map(results.map(item=>[`${item.date}|${item.target}|${item.strategy}`,item]));
   const get = (date,target,strategy) => entries.get(`${date}|${target}|${strategy}`);
   function showDate(day) {
@@ -234,11 +277,7 @@ function render(results) {
         const current = get(day,card.dataset.target,model.dataset.strategy);
         model.querySelector('[data-score]').textContent = current?.predicted_up != null && !current.matured
           ? `${current.predicted_up} 檔上漲` : score(current);
-        model.querySelector('[data-status]').textContent = current
-          ? [`${current.target_date} 到期`, `準時 ${current.answered}／${current.expected}`,
-            current.matured ? states[current.state] : null, nightInputs[current.night_input],
-            current.changed_calls != null ? `較 V1 改判 ${current.changed_calls} 檔` : null].filter(Boolean).join(' · ')
-          : '尚無此日批次';
+        model.querySelector('[data-status]').replaceChildren(...slotBadges(current));
       }
     }
   }
@@ -247,9 +286,17 @@ function render(results) {
   selector.addEventListener('change',()=>showDate(selector.value));
   selector.closest('label').hidden = dates.length < 2;
   showDate(dates.at(-1));
-  const compare = present.length ? present : ['v1','v2'];
+  const maturedDays = new Map(targets.map(target=>[target,dates.filter(day=>{
+    const settlement = get(day,target,'v1')?.target_date;
+    return compare.every(s=>{
+      const result = get(day,target,s);
+      return result?.matured && result.target_date === settlement;
+    });
+  })]));
+  const completed = maturedDays.get('1').filter(day=>targets.every(target=>maturedDays.get(target).includes(day))).length;
+  $('track-progress').textContent = `${completed}／${protocolDays} 日`;
   $('totals').tBodies[0].replaceChildren(...targets.map(target => {
-    const matched=dates.filter(day=>compare.every(s=>get(day,target,s)?.matured));
+    const matched = maturedDays.get(target);
     const sums = Object.fromEntries(allStrategies.map(s=>[
       s,
       compare.includes(s)

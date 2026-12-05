@@ -1,12 +1,14 @@
 # 0050 盤後開盤成果頁與執行方式
 
-[線上成果頁](https://tw0050-research-lab.jaaack1203.chatgpt.site) 依發報日並排列出 V1、V2、V3 的四個期限及目標日、上漲數、準時覆蓋、夜盤來源與結算狀態。累計比較以共同到期的完整 50 檔為分母，顯示命中率及相對 V1 之命中差。歷史回測表使用 2026/03/23–09/21 的同批次歷史重建資料；系統架構區提供互動式切換器，可切換檢視 V1（基準模型）、V2（夜盤與除息）與 V3（五方向結構化）三套完整架構與凍結參數。
+[線上成果頁](https://tw0050-research-lab.jaaack1203.chatgpt.site) 依發報日並排列出 V1、V2、V3 的四個期限及目標日、上漲數、準時覆蓋、結算狀態與夜盤來源。最後同步時間取自站端結果最新更新時間，以台灣時間顯示。V3 首筆入帳前採計 V1／V2，此後採三方比較。各期限以共同到期的完整 50 檔為分母，同一發報日四個期限皆共同到期才計入 126 日進度。
+
+歷史區包含 2026/03/23–09/21 的同批次重建、偏空延伸、夜盤重播與外部資產零樣本移轉。前瞻計分獨立累計。系統架構可透過 `#method-v1`、`#method-v2`、`#method-v3` 直接開啟指定版本，查看資料來源、凍結參數與 V3 的 A–E 採納矩陣。
 
 ## 成果站與私人資料
 
 成果站讀取既有 D1 的期限彙總資料（經 `site/drizzle/0003_horizon_strategy_results_v3.sql` 升級後支援 `v1`、`v2`、`v3`），每筆由策略、發報日及期限辨識。舊版彙總對應 V1。比較頁以各策略 VM 帳本的實際回執產生，並標示 V2 當日夜盤備援狀態（`beta`／`opening`／`price_only`）與 V3 期交所即時夜盤狀態（`taifex_mis`／`missing`）。逐股機率、凍結門檻、實收時間與原始來源保存在 VM 的私人目錄。
 
-VM 每個排定發報或到期日 20:35 將 V1 發報、收件與結算狀態寫入 `/opt/twquant-opening-paper/runtime/records/YYYY-MM-DD.json`。V1／V2 雙策略彙總由既有 `twquant-horizon-v2-publish.timer`（16:42、18:56、20:29）同步；待外部託管站部署新版 `artifacts/site-preview/dist/` 與 D1 遷移 `0003` 後，即可透過獨立的 `scripts.publish_horizon_v3_site`（排程 16:45、18:59、20:32，與既有 V1／V2 發布完全隔離且不改動 V3 凍結程式碼雜湊）同步 V3 彙總。只有策略別、日期、發報與結算計數及備援狀態上站。
+VM 每個排定發報或到期日 20:35 將 V1 發報、收件與結算狀態寫入 `/opt/twquant-opening-paper/runtime/records/YYYY-MM-DD.json`。V1／V2 雙策略彙總由既有 `twquant-horizon-v2-publish.timer`（16:42、18:56、20:29）同步。D1 遷移 `0003` 使站點可接收獨立的 `scripts.publish_horizon_v3_site` 所送出的 V3 彙總（發佈設定時刻為 16:45、18:59、20:32）。上站資料限於策略別、日期、發報與結算計數及備援狀態。
 
 新權重策略的實盤紙上預測與同批基準比較，可在 VM 的 `/opt/twquant-horizon-weight-paper/runtime/evaluation.json` 查閱。這個私人報表由獨立排程更新，涵蓋足格準確率、兩類召回及成對結果。 [權重候選排程](CLOUD_PILOT.md#2026-12-04-權重候選的前瞻紙上驗證)
 

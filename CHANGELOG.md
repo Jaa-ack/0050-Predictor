@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-05 — Refine the three-strategy showcase
+
+- Show the last sync in Taiwan time, forecast-status badges, and progress toward 126 common days across all four maturity horizons.
+- Add linkable model tabs, version summaries, the V3 A–E adoption matrix, and labeled historical robustness results.
+- Verify the existing private D1 migration preserves V1 and V2 aggregates and accepts V3 strategy rows.
+
 ## 2026-12-05 — Sync V3 into showcase site and add interactive V1/V2/V3 architecture switcher
 
 - Upgrade the showcase web app (`site/index.html`, `site/showcase.css`, `site/showcase.js`), Cloudflare Worker (`site/worker.mjs`), and D1 schema (`site/drizzle/0003_horizon_strategy_results_v3.sql`, `meta/_journal.json`) to display V1, V2, and V3 side-by-side in the daily scoreboard, historical 126-day backtest comparison, and 3-way matched cumulative track record, including V3 TAIFEX MIS night-input labels (`taifex_mis`, `missing`).

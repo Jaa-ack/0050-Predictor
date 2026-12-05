@@ -31,6 +31,7 @@
       <header class="section-head">
         <h2 id="results-title">V1／V2／V3 正式發報</h2>
         <p id="latest-caption" aria-live="polite">正在讀取發報紀錄</p>
+        <p class="last-sync">最後同步時間 <time id="last-sync">—</time>（台灣時間）</p>
         <label class="batch-picker" hidden>發報日 <select id="batch-day"></select></label>
       </header>
       <div class="results-grid" id="latest-results" aria-live="polite">
@@ -122,7 +123,25 @@
           </tbody>
         </table>
       </div>
-      <p class="table-note">以上均屬歷史重建證據，與實盤前瞻成績分開計算。* 為 T+5／T+10 納入事後除息代理（V2 採事件對數勝算係數；V3 採零參數物理殖利率門檻）。V2 之 T+1 15:00 開盤備援為 57.89%，19 日 19:50 夜盤重播為 52.74%；V3 之 T+1 在 29 日偏空延伸窗（大盤上漲率 41.5%）為 59.17%。</p>
+      <p class="table-note">以上皆為歷史重建。* 表示 T+5／T+10 納入事後除息代理。V2 採事件對數勝算係數，V3 採零參數物理殖利率門檻。V2 T+1 的 15:00 夜盤開盤備援為 57.89%。</p>
+      <details class="research-extension">
+        <summary>歷史延伸穩健性檢驗</summary>
+        <p class="table-note">以下是歷史重建與夜盤重播證據，獨立於前瞻發報計分。</p>
+        <dl class="extension-windows">
+          <div><dt>29 日偏空延伸窗</dt><dd>大盤上漲率 41.5%。V3 T+1 的 <code>OPT_BIN_ENSEMBLE</code> 命中率為 <strong>59.17%</strong>。</dd></div>
+          <div><dt>19 日 19:50 夜盤重播</dt><dd>T+1 同窗 950 格，V2 為 <strong>52.74%</strong>，V3 候選單模型 <code>ST__B</code> 為 <strong>60.21%</strong>。</dd></div>
+        </dl>
+        <div class="table-scroll" role="region" aria-label="外部資產零樣本移轉" tabindex="0">
+          <table>
+            <caption>外部資產零樣本移轉 · V3 研究單模型 · 126 日歷史留出準確率</caption>
+            <thead><tr><th scope="col">資產</th><th scope="col">T+1</th><th scope="col">T+5</th><th scope="col">T+10</th><th scope="col">T+30</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">0050</th><td>58.73%</td><td>64.29%</td><td>69.05%</td><td>70.63%</td></tr>
+              <tr><th scope="row">IX0001（加權指數）</th><td>62.70%</td><td>65.87%</td><td>70.63%</td><td>69.84%</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
       <dl class="threshold-guide">
         <div>
           <dt>V1 基準模型<span>T+1 58.77% · 其餘 50%</span></dt>
@@ -146,17 +165,23 @@
       </header>
       <div class="arch-tabs" role="tablist" aria-label="切換模型架構">
         <button type="button" role="tab" id="arch-tab-v1" data-arch-tab="v1" aria-controls="arch-panel-v1" aria-selected="false" tabindex="-1">
-          <strong>V1 · 基準模型</strong><small>分來源加權與價量線性</small>
+          <strong id="method-v1">V1 · 基準模型</strong><small>分來源加權與價量線性</small>
         </button>
         <button type="button" role="tab" id="arch-tab-v2" data-arch-tab="v2" aria-controls="arch-panel-v2" aria-selected="false" tabindex="-1">
-          <strong>V2 · 夜盤與除息</strong><small>19:50 三層備援與現金股利校準</small>
+          <strong id="method-v2">V2 · 夜盤與除息</strong><small>19:50 三層備援與現金股利校準</small>
         </button>
         <button type="button" role="tab" id="arch-tab-v3" data-arch-tab="v3" aria-controls="arch-panel-v3" aria-selected="true" tabindex="0">
-          <strong>V3 · 五方向結構化</strong><small>雙層解耦、BIN 整合與物理除息</small>
+          <strong id="method-v3">V3 · 五方向結構化</strong><small>雙層解耦、BIN 整合與物理除息</small>
         </button>
       </div>
 
       <div class="arch-panel" id="arch-panel-v1" role="tabpanel" aria-labelledby="arch-tab-v1" data-arch-panel="v1" hidden>
+        <dl class="arch-overview">
+          <div><dt>資料來源</dt><dd>台股價量、美股、臺指夜盤、匯率及法人籌碼</dd></div>
+          <div><dt>核心模型</dt><dd>T+1／T+30 分來源加權，T+5／T+10 價量線性</dd></div>
+          <div><dt>判定門檻</dt><dd>T+1 上漲機率 58.77%，其餘 50%</dd></div>
+          <div><dt>除息與備援</dt><dd>以原始收盤價比較，合併模型納入來源可用狀態</dd></div>
+        </dl>
         <figure class="network" aria-labelledby="flow-title-v1">
           <figcaption class="network-head"><h3 id="flow-title-v1">V1 · 基準封存架構（2000_future_open_above_anchor_close_v1）</h3><span>台灣時間 20:00 生效 · 19:55／19:58 發報</span></figcaption>
           <p class="network-help">移至或點選節點，查看 V1 的資料來源、判定規則與連接路徑。</p>
@@ -216,6 +241,12 @@
       </div><!-- end-arch-panel-v1 -->
 
       <div class="arch-panel" id="arch-panel-v2" role="tabpanel" aria-labelledby="arch-tab-v2" data-arch-panel="v2" hidden>
+        <dl class="arch-overview">
+          <div><dt>資料來源</dt><dd>台股價量、同契約臺指夜盤、現金股利事件</dd></div>
+          <div><dt>核心模型</dt><dd>T+1 價量＋夜盤 Beta，T+5／T+10 事件校準</dd></div>
+          <div><dt>判定門檻</dt><dd>T+1 主路徑與純價量 44.67%，開盤備援及其餘期限 50%</dd></div>
+          <div><dt>除息與備援</dt><dd>純現金調整對數勝算。夜盤 Beta、開盤、純價量依序備援</dd></div>
+        </dl>
         <figure class="network" aria-labelledby="flow-title-v2">
           <figcaption class="network-head"><h3 id="flow-title-v2">V2 · 19:50 夜盤疊加與除息校準架構（2000_future_open_above_anchor_close_v2）</h3><span>19:50 快照截止 · 19:53／19:57 發報</span></figcaption>
           <p class="network-help">移至或點選節點，查看 V2 的三層夜盤降級路徑、純現金除息校準與凍結規則。</p>
@@ -277,6 +308,12 @@
       </div><!-- end-arch-panel-v2 -->
 
       <div class="arch-panel" id="arch-panel-v3" role="tabpanel" aria-labelledby="arch-tab-v3" data-arch-panel="v3">
+        <dl class="arch-overview">
+          <div><dt>資料來源</dt><dd>台股價量、期交所 MIS、T−1 籌碼、PIT 宏觀</dd></div>
+          <div><dt>核心模型</dt><dd>大盤／板塊與個股雙層解耦，按期限使用 BIN 或 QCRPS</dd></div>
+          <div><dt>判定門檻</dt><dd>全期限上漲機率 50%，結合價格檔位</dd></div>
+          <div><dt>除息與備援</dt><dd>T+5／T+10 使用現金殖利率門檻，夜盤缺件以歷史中位數補值</dd></div>
+        </dl>
         <figure class="network" aria-labelledby="flow-title-v3">
           <figcaption class="network-head"><h3 id="flow-title-v3">V3 · 五方向結構化多期限架構（2000_future_open_above_anchor_close_v3）</h3><span>19:50 快照 · 19:52／19:56:30 純 JSON 推論</span></figcaption>
           <p class="network-help">移至或點選節點，查看 V3 的全免付費即時來源、111 項因果特徵、雙層解耦與各期限冠軍結構。</p>
@@ -333,12 +370,29 @@
               </tbody>
             </table>
           </div>
+          <div class="table-scroll" role="region" aria-label="V3 五方向採納矩陣" tabindex="0">
+            <table>
+              <caption>A–E 五方向與各期限採納成員數</caption>
+              <thead><tr><th scope="col">代號</th><th scope="col">方向</th><th scope="col">T+1</th><th scope="col">T+5</th><th scope="col">T+10</th><th scope="col">T+30</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">A</th><td>微結構代理</td><td>0／4</td><td>1／1</td><td>1／1</td><td>1／4</td></tr>
+                <tr><th scope="row">B</th><td>期貨結構</td><td>2／4</td><td>0／1</td><td>0／1</td><td>2／4</td></tr>
+                <tr><th scope="row">C</th><td>嚴格 T−1 籌碼與 PIT 宏觀</td><td>2／4</td><td>1／1</td><td>1／1</td><td>2／4</td></tr>
+                <tr><th scope="row">D</th><td>空頭去偏與分位修正</td><td>0／4</td><td>1／1</td><td>1／1</td><td>1／4</td></tr>
+                <tr><th scope="row">E</th><td>弱股異質波動與 RFF</td><td>0／4</td><td>1／1</td><td>1／1</td><td>4／4</td></tr>
+              </tbody>
+            </table>
+          </div>
         </details>
       </div><!-- end-arch-panel-v3 -->
     </section>
 
     <section id="track" class="track" aria-labelledby="track-title">
       <header class="section-head"><h2 id="track-title">共同到期成績</h2><p>只納入參與策略皆列入協定且已到期的同一發報日。缺答與遲報保留在 50 檔分母。</p></header>
+      <div class="track-progress" aria-live="polite">
+        <p>目前採計：<strong id="track-scope">讀取中</strong></p>
+        <p>四期限皆共同到期 <strong id="track-progress">0／126 日</strong></p>
+      </div>
       <div class="table-scroll" role="region" aria-label="累計發報驗證" tabindex="0">
         <table id="totals">
           <thead>
