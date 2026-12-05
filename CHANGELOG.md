@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-05 — Add standalone structural multi-horizon strategy and ablations
+
+- Add the independent `twquant.horizon_structural` strategy and `scripts.research_horizon_structural` multi-dimensional ablation runner without modifying any existing strategy, tool, or frozen protocol.
+- Model TWSE statutory tick-size hurdles (including the 2027-07-05 rule), decoupled day-level market/sector and cross-sectional stock residual distributions, three-class ordered Student-t and quantile CRPS formulations, Fixed-10 Group DRO, THieF/MinT path reconciliation, and redundancy-penalized BIN log-odds pooling.
+- Verify 30,163,944-cell causal prefix invariance, Fixed-10 external-perturbation isolation, and 29 paired historical, regime-shift extension, 19:50 multi-contract tick replay, and zero-parameter physical cash-dividend hurdle trials recorded privately under `artifacts/horizon-next/`.
+
 ## 2026-12-05 — Run V1 and V2 in parallel on the paper VM
 
 - Schedule V2 independently against the existing exchange calendar and shared immutable source receipts.
