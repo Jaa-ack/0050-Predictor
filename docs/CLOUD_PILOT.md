@@ -13,8 +13,9 @@ V3 採用五方向排列組合消融中各期限固定十檔開發折 Brier 第�
 | 19:46:30、19:48:30 | `twquant-horizon-v3-night.timer` 於 19:50 截止前收取期交所 MIS 即時 `TXF/EXF` 夜盤開盤與最新報價 |
 | 19:52:00、19:56:30 | `twquant-horizon-v3-forecast.timer` 計算 200 格預測並寫入獨立 `/opt/twquant-opening-paper-v3/runtime/deliveries.sqlite`，20:00 生效 |
 | 16:31、18:49、20:24 | `twquant-horizon-v3-settle.timer` 結算 V3 並輸出三方對照（V3 vs V1、V3 vs V2）至私人 `evaluation.json` 與 `results.json` |
+| 16:45、18:59、20:32 | `twquant-horizon-v3-publish.timer` 於凍結的發報或到期日將 V3 彙總同步至既有私人站 |
 
-部署前已於 VM 透過 `twquant-pilot` 實測完成：① 12 日歷史 T−1 `T86`／`MI_MARGN`、2026/12/04 期交所 16 筆日／夜盤與 8/8 項 Yahoo 宏觀收件全部就緒；② `2026/12/04` 真實數據隔離演練（零寫入正式帳本）耗時 **6.82 秒**、產出完整 200 格有界機率並套用 T+5／T+10 物理除息格；③ 實際啟動 `twquant-horizon-v3-settle.service` 於 `ProtectSystem=strict` 沙箱下正常退出（3.86 秒 CPU，0 筆未到期列）。現有私人成果站（`site/worker.mjs`）目前僅接受 `v1`／`v2`，故 V3 結算與三方配對結果獨立保存在 VM `/opt/twquant-opening-paper-v3/runtime/`，不干擾既有 V2 上站排程。
+部署前已於 VM 透過 `twquant-pilot` 實測完成：① 12 日歷史 T−1 `T86`／`MI_MARGN`、2026/12/04 期交所 16 筆日／夜盤與 8/8 項 Yahoo 宏觀收件全部就緒；② `2026/12/04` 真實數據隔離演練（零寫入正式帳本）耗時 **6.82 秒**、產出完整 200 格有界機率並套用 T+5／T+10 物理除息格；③ 實際啟動 `twquant-horizon-v3-settle.service` 於 `ProtectSystem=strict` 沙箱下正常退出（3.86 秒 CPU，0 筆未到期列）。完整的 V3 結算與三方配對結果保存在 VM `/opt/twquant-opening-paper-v3/runtime/`。私人站自 D1 遷移 `0003` 起支援 V3 彙總，V3 發布服務由獨立計時器執行。
 
 ## 2026-12-05 V1／V2 並行紙上發報
 

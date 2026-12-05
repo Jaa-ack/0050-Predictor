@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-05 — Enable V3 showcase sync on the paper VM
+
+- Enable the standalone V3 aggregate publisher after the existing private Site's D1 schema upgrade.
+- Stagger V3 site sync after each settlement run on the frozen calendar and verify the signed endpoint with an empty batch.
+
 ## 2026-12-05 — Refine the three-strategy showcase
 
 - Show the last sync in Taiwan time, forecast-status badges, and progress toward 126 common days across all four maturity horizons.
