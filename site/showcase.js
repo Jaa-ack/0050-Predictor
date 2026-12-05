@@ -1,18 +1,24 @@
 const targets = ['1','5','10','30'];
+const allStrategies = ['v1','v2','v3'];
 const states = {settled:'已結算',pending:'待到期',missing_report:'缺報',late:'遲報',incomplete:'正式行情待齊'};
-const nightInputs = {beta:'夜盤 × 個股 beta',opening:'夜盤開盤備援',price_only:'純價量備援'};
+const nightInputs = {
+  beta:'夜盤 × 個股 beta',
+  opening:'夜盤開盤備援',
+  price_only:'純價量備援',
+  taifex_mis:'期交所即時夜盤（TXF／EXF）',
+  missing:'夜盤缺件（歷史中位數備援）',
+};
 const $ = id => document.getElementById(id);
 const percent = (n,d) => d ? `${(100*n/d).toFixed(1)}%` : '—';
 
-function wireDiagram() {
-  const grid = $('network-grid');
-  const diagram = grid.closest('figure');
-  const tooltip = $('network-tooltip');
+function wireDiagram(diagram) {
+  const grid = diagram.querySelector('.network-grid');
+  const tooltip = diagram.querySelector('.network-tooltip');
   const canvas = grid.querySelector('canvas');
   const ink = canvas.getContext('2d');
   const nodes = new Map([...diagram.querySelectorAll('[data-node]')].map(node=>[node.dataset.node,node]));
   const edges = [...nodes.values()].flatMap(to=>(to.dataset.from ?? '').split(' ').filter(Boolean)
-    .map(key=>({from:nodes.get(key),to})));
+    .map(key=>({from:nodes.get(key),to})).filter(edge=>edge.from));
   let active = null;
   let pinned = null;
   let hideTimer;
@@ -50,7 +56,8 @@ function wireDiagram() {
     const scale = window.devicePixelRatio || 1;
     canvas.width = Math.round(frame.width*scale);
     canvas.height = Math.round(frame.height*scale);
-    ink.scale(scale,scale);
+    ink.setTransform(scale,0,0,scale,0,0);
+    ink.clearRect(0,0,frame.width,frame.height);
     for (const edge of edges) {
       if (!grid.contains(edge.from) || !grid.contains(edge.to)) continue;
       const a = edge.from.getBoundingClientRect();
@@ -106,6 +113,11 @@ function wireDiagram() {
     highlight(node);
   }
 
+  function reset() {
+    pinned = null;
+    view(null);
+  }
+
   function leave() {
     clearTimeout(hideTimer);
     hideTimer = setTimeout(()=>{
@@ -116,6 +128,7 @@ function wireDiagram() {
   window.addEventListener('pointermove',event=>{
     if (event.pointerType==='touch' || (pointer?.x===event.clientX && pointer.y===event.clientY)) return;
     pointer = {x:event.clientX,y:event.clientY};
+    if (diagram.closest('[hidden]')) return;
     const node = event.target.closest('[data-node]');
     if (node && diagram.contains(node) && !pinned && node!==active) view(node);
   },{passive:true});
@@ -132,22 +145,62 @@ function wireDiagram() {
   tooltip.addEventListener('pointerenter',()=>clearTimeout(hideTimer));
   tooltip.addEventListener('pointerleave',leave);
   document.addEventListener('keydown',event=>{
-    if (event.key==='Escape' && active) {
-      pinned = null;
-      view(null);
-    }
+    if (event.key==='Escape' && active) reset();
   });
   document.addEventListener('pointerdown',event=>{
-    if (active && !event.target.closest('[data-node],#network-tooltip')) {
-      pinned = null;
-      view(null);
-    }
+    if (active && !event.target.closest('[data-node],.network-tooltip')) reset();
   });
   window.addEventListener('scroll',positionTooltip,{passive:true});
   new ResizeObserver(()=>{ draw(); positionTooltip(); }).observe(grid);
+  return {draw,reset};
 }
 
-wireDiagram();
+function wireArchitectureSwitcher() {
+  const tabs = [...document.querySelectorAll('[data-arch-tab]')];
+  const panels = new Map([...document.querySelectorAll('[data-arch-panel]')].map(panel=>[
+    panel.dataset.archPanel,
+    {panel,diagram:wireDiagram(panel.querySelector('figure.network'))},
+  ]));
+
+  function select(strategy, focusTab=false) {
+    if (!panels.has(strategy)) return;
+    for (const tab of tabs) {
+      const selected = tab.dataset.archTab === strategy;
+      tab.setAttribute('aria-selected',String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      if (selected && focusTab) tab.focus();
+    }
+    for (const [key,entry] of panels.entries()) {
+      const active = key === strategy;
+      if (!active) entry.diagram.reset();
+      entry.panel.hidden = !active;
+      if (active) requestAnimationFrame(()=>entry.diagram.draw());
+    }
+  }
+
+  for (const [index,tab] of tabs.entries()) {
+    tab.addEventListener('click',()=>select(tab.dataset.archTab));
+    tab.addEventListener('keydown',event=>{
+      if (event.key==='ArrowRight') {
+        event.preventDefault();
+        select(tabs[(index+1)%tabs.length].dataset.archTab,true);
+      } else if (event.key==='ArrowLeft') {
+        event.preventDefault();
+        select(tabs[(index-1+tabs.length)%tabs.length].dataset.archTab,true);
+      } else if (event.key==='Home') {
+        event.preventDefault();
+        select(tabs[0].dataset.archTab,true);
+      } else if (event.key==='End') {
+        event.preventDefault();
+        select(tabs.at(-1).dataset.archTab,true);
+      }
+    });
+  }
+  const initial = tabs.find(tab=>tab.getAttribute('aria-selected')==='true')?.dataset.archTab ?? tabs[0]?.dataset.archTab;
+  if (initial) select(initial);
+}
+
+wireArchitectureSwitcher();
 
 function row(values) {
   const node = document.createElement('tr');
@@ -165,13 +218,13 @@ function score(result) {
 }
 
 function render(results) {
-  const strategies = ['v1','v2'];
   results = results.map(item=>({...item,strategy:item.strategy ?? 'v1'}));
   const dates = [...new Set(results.map(item=>item.date))].sort();
   if (!dates.length) {
     $('latest-caption').textContent = '尚未收到實際發報資料。';
     return;
   }
+  const present = allStrategies.filter(s=>results.some(item=>item.strategy===s));
   const entries = new Map(results.map(item=>[`${item.date}|${item.target}|${item.strategy}`,item]));
   const get = (date,target,strategy) => entries.get(`${date}|${target}|${strategy}`);
   function showDate(day) {
@@ -194,17 +247,30 @@ function render(results) {
   selector.addEventListener('change',()=>showDate(selector.value));
   selector.closest('label').hidden = dates.length < 2;
   showDate(dates.at(-1));
+  const compare = present.length ? present : ['v1','v2'];
   $('totals').tBodies[0].replaceChildren(...targets.map(target => {
-    const matched=dates.filter(day=>strategies.every(s=>get(day,target,s)?.matured));
-    const [before,after]=strategies.map(s=>matched.map(day=>get(day,target,s)).reduce((sum,r)=>({
-      correct:sum.correct+r.correct,expected:sum.expected+r.expected,answered:sum.answered+r.answered
-    }),{correct:0,expected:0,answered:0}));
-    const delta=after.correct-before.correct;
-    const rate=result=>result.expected ? `${percent(result.correct,result.expected)}（${result.correct}／${result.expected}）` : '—';
-    return row([`T+${target}`,matched.length,rate(before),rate(after),matched.length ? `${delta>0?'+':''}${delta} 格` : '—',
-      matched.length ? `${percent(before.answered,before.expected)}／${percent(after.answered,after.expected)}` : '—']);
+    const matched=dates.filter(day=>compare.every(s=>get(day,target,s)?.matured));
+    const sums = Object.fromEntries(allStrategies.map(s=>[
+      s,
+      compare.includes(s)
+        ? matched.map(day=>get(day,target,s)).reduce((sum,r)=>({
+            correct:sum.correct+r.correct,expected:sum.expected+r.expected,answered:sum.answered+r.answered
+          }),{correct:0,expected:0,answered:0})
+        : {correct:0,expected:0,answered:0},
+    ]));
+    const rate=s=>sums[s].expected ? `${percent(sums[s].correct,sums[s].expected)}（${sums[s].correct}／${sums[s].expected}）` : '—';
+    const delta=s=>{
+      if (!matched.length || !compare.includes('v1') || !compare.includes(s)) return '—';
+      const diff = sums[s].correct - sums.v1.correct;
+      return `${diff>0?'+':''}${diff}`;
+    };
+    const cov=s=>sums[s].expected ? percent(sums[s].answered,sums[s].expected) : '—';
+    const deltaCell = matched.length && compare.includes('v1') && (compare.includes('v2') || compare.includes('v3'))
+      ? `${delta('v2')}／${delta('v3')} 格` : '—';
+    const covCell = matched.length ? allStrategies.map(cov).join('／') : '—';
+    return row([`T+${target}`,matched.length,rate('v1'),rate('v2'),rate('v3'),deltaCell,covCell]);
   }));
-  $('daily').replaceChildren(...dates.reverse().flatMap(day=>strategies.filter(s=>targets.some(h=>get(day,h,s)))
+  $('daily').replaceChildren(...[...dates].reverse().flatMap(day=>allStrategies.filter(s=>targets.some(h=>get(day,h,s)))
     .map(s=>row([day,s.toUpperCase(),...targets.map(h=>score(get(day,h,s)))]))));
   $('history').hidden = false;
 }

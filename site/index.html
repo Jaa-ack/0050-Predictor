@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f8f8f2">
-  <meta name="description" content="0050 盤後開盤方向研究。每天 20:00 對 50 檔成分股預測四個未來交易日的開盤方向。">
+  <meta name="description" content="0050 盤後開盤方向研究。每天 20:00 對 50 檔成分股預測四個未來交易日的開盤方向，並列 V1、V2、V3 模型表現與系統架構。">
   <title>0050 Predict · 盤後開盤預測</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/showcase.css">
@@ -17,133 +17,342 @@
     <nav aria-label="頁面導覽">
       <a href="#results">最新發報</a>
       <a href="#research">歷史回測</a>
-      <a href="#method">模型架構</a>
+      <a href="#method">系統架構</a>
+      <a href="#track">共同成績</a>
     </nav>
   </header>
   <main class="wrap">
     <section class="intro" aria-labelledby="title">
       <h1 id="title">0050 盤後開盤預測</h1>
-      <p>台灣時間 20:00 · 50 檔成分股 · 四個交易日期限</p>
+      <p>台灣時間 20:00 · 50 檔成分股 · 四個交易日期限 · V1／V2／V3 並行前瞻驗證</p>
     </section>
 
     <section id="results" class="scoreboard" aria-labelledby="results-title">
       <header class="section-head">
-        <h2 id="results-title">V1／V2 正式發報</h2>
+        <h2 id="results-title">V1／V2／V3 正式發報</h2>
         <p id="latest-caption" aria-live="polite">正在讀取發報紀錄</p>
         <label class="batch-picker" hidden>發報日 <select id="batch-day"></select></label>
       </header>
       <div class="results-grid" id="latest-results" aria-live="polite">
         <article class="result" data-target="1">
           <h3>T+1 · 隔日</h3><p>下一交易日開盤是否高於 T 日收盤？</p>
-          <dl class="strategy-pair"><div data-strategy="v1"><dt>V1</dt><dd data-score>—</dd><dd data-status></dd></div><div data-strategy="v2"><dt>V2</dt><dd data-score>—</dd><dd data-status></dd></div></dl>
+          <dl class="strategy-pair">
+            <div data-strategy="v1"><dt>V1 基準</dt><dd data-score>—</dd><dd data-status></dd></div>
+            <div data-strategy="v2"><dt>V2 夜盤除息</dt><dd data-score>—</dd><dd data-status></dd></div>
+            <div data-strategy="v3"><dt>V3 結構化</dt><dd data-score>—</dd><dd data-status></dd></div>
+          </dl>
         </article>
         <article class="result" data-target="5">
           <h3>T+5 · 第 5 日</h3><p>第 5 個交易日開盤是否高於 T 日收盤？</p>
-          <dl class="strategy-pair"><div data-strategy="v1"><dt>V1</dt><dd data-score>—</dd><dd data-status></dd></div><div data-strategy="v2"><dt>V2</dt><dd data-score>—</dd><dd data-status></dd></div></dl>
+          <dl class="strategy-pair">
+            <div data-strategy="v1"><dt>V1 基準</dt><dd data-score>—</dd><dd data-status></dd></div>
+            <div data-strategy="v2"><dt>V2 夜盤除息</dt><dd data-score>—</dd><dd data-status></dd></div>
+            <div data-strategy="v3"><dt>V3 結構化</dt><dd data-score>—</dd><dd data-status></dd></div>
+          </dl>
         </article>
         <article class="result" data-target="10">
           <h3>T+10 · 第 10 日</h3><p>第 10 個交易日開盤是否高於 T 日收盤？</p>
-          <dl class="strategy-pair"><div data-strategy="v1"><dt>V1</dt><dd data-score>—</dd><dd data-status></dd></div><div data-strategy="v2"><dt>V2</dt><dd data-score>—</dd><dd data-status></dd></div></dl>
+          <dl class="strategy-pair">
+            <div data-strategy="v1"><dt>V1 基準</dt><dd data-score>—</dd><dd data-status></dd></div>
+            <div data-strategy="v2"><dt>V2 夜盤除息</dt><dd data-score>—</dd><dd data-status></dd></div>
+            <div data-strategy="v3"><dt>V3 結構化</dt><dd data-score>—</dd><dd data-status></dd></div>
+          </dl>
         </article>
         <article class="result" data-target="30">
           <h3>T+30 · 第 30 日</h3><p>第 30 個交易日開盤是否高於 T 日收盤？</p>
-          <dl class="strategy-pair"><div data-strategy="v1"><dt>V1</dt><dd data-score>—</dd><dd data-status></dd></div><div data-strategy="v2"><dt>V2</dt><dd data-score>—</dd><dd data-status></dd></div></dl>
+          <dl class="strategy-pair">
+            <div data-strategy="v1"><dt>V1 基準</dt><dd data-score>—</dd><dd data-status></dd></div>
+            <div data-strategy="v2"><dt>V2 夜盤除息</dt><dd data-score>—</dd><dd data-status></dd></div>
+            <div data-strategy="v3"><dt>V3 結構化</dt><dd data-score>—</dd><dd data-status></dd></div>
+          </dl>
         </article>
       </div>
     </section>
 
     <section id="research" class="track" aria-labelledby="research-title">
       <header class="section-head">
-        <h2 id="research-title">歷史回測</h2>
-        <p>2026/03/23–09/21 · 126 個發報日 · 每期限 6,300 筆</p>
+        <h2 id="research-title">歷史回測比較</h2>
+        <p>2026/03/23–09/21 · 126 個發報日 · 每期限 6,300 筆 · 固定十檔時間驗證外之同批次歷史重建</p>
       </header>
       <div class="table-scroll" role="region" aria-label="歷史方向比較" tabindex="0">
         <table>
-          <thead><tr><th scope="col">期限</th><th scope="col">固定答上漲</th><th scope="col">固定門檻模型</th><th scope="col">雙向門檻模型</th></tr></thead>
+          <thead>
+            <tr>
+              <th scope="col">期限</th>
+              <th scope="col">固定答上漲</th>
+              <th scope="col">V1 基準模型</th>
+              <th scope="col">V2 夜盤與除息</th>
+              <th scope="col">V3 五方向結構化</th>
+              <th scope="col">V3 Brier（較 V1）</th>
+            </tr>
+          </thead>
           <tbody>
-            <tr><th scope="row">T+1</th><td>56.30%</td><td>56.27%</td><td class="highlight">57.22%</td></tr>
-            <tr><th scope="row">T+5</th><td>58.54%</td><td>58.44%</td><td>54.89%</td></tr>
-            <tr><th scope="row">T+10</th><td>63.51%</td><td>63.51%</td><td>59.63%</td></tr>
-            <tr><th scope="row">T+30</th><td>67.97%</td><td>67.97%</td><td>54.60%</td></tr>
+            <tr>
+              <th scope="row">T+1</th>
+              <td>56.30%</td>
+              <td>57.22%</td>
+              <td>58.29%（純價量）</td>
+              <td class="highlight">63.10%</td>
+              <td>0.22991（−0.01601）</td>
+            </tr>
+            <tr>
+              <th scope="row">T+5</th>
+              <td>58.54%</td>
+              <td>58.44%</td>
+              <td>58.54%／59.67%*</td>
+              <td class="highlight">57.94%／59.13%*</td>
+              <td>0.23885（−0.00686）</td>
+            </tr>
+            <tr>
+              <th scope="row">T+10</th>
+              <td>63.51%</td>
+              <td>63.51%</td>
+              <td>63.51%／65.40%*</td>
+              <td class="highlight">63.51%／65.17%*</td>
+              <td>0.23265（+0.00023）</td>
+            </tr>
+            <tr>
+              <th scope="row">T+30</th>
+              <td>67.97%</td>
+              <td>67.97%</td>
+              <td>67.97%</td>
+              <td class="highlight">68.08%</td>
+              <td>0.22053（−0.00791）</td>
+            </tr>
           </tbody>
         </table>
       </div>
-      <p class="table-note">隔日雙向模型較固定答上漲多中 58 筆。10、30 日的固定門檻模型在這段期間全部答上漲。</p>
+      <p class="table-note">以上均屬歷史重建證據，與實盤前瞻成績分開計算。* 為 T+5／T+10 納入事後除息代理（V2 採事件對數勝算係數；V3 採零參數物理殖利率門檻）。V2 之 T+1 15:00 開盤備援為 57.89%，19 日 19:50 夜盤重播為 52.74%；V3 之 T+1 在 29 日偏空延伸窗（大盤上漲率 41.5%）為 59.17%。</p>
       <dl class="threshold-guide">
-        <div><dt>固定門檻模型<span>50%</span></dt><dd>預測機率達 50% 就判上漲，低於 50% 判未上漲。模型由固定十檔的時間驗證選出。</dd></div>
-        <div><dt>雙向門檻模型<span>依驗證調校</span></dt><dd>用固定十檔一起比較模型和一條分界線，要求上漲與未上漲都曾命中，再比較覆蓋、最弱一檔和兩類平均命中率。隔日目前採 58.77%。</dd></div>
+        <div>
+          <dt>V1 基準模型<span>T+1 58.77% · 其餘 50%</span></dt>
+          <dd>由固定十檔時間驗證封存。T+1 採雙向門檻與分來源加權；T+5、T+10 為價量線性模型；T+30 為分來源加權。</dd>
+        </div>
+        <div>
+          <dt>V2 夜盤與除息<span>T+1 44.67%／50% · 其餘 50%</span></dt>
+          <dd>以 19:50 快照切入。T+1 依序嘗試 19:50 夜盤 × 個股 beta、15:00 開盤與重訓純價量；T+5、T+10 僅對純現金股利調校對數勝算；T+30 沿用 V1。</dd>
+        </div>
+        <div>
+          <dt>V3 五方向結構化<span>全期限 50%</span></dt>
+          <dd>於 43 組候選中依固定十檔 4 折開發 Brier 選出各期限冠軍，並以零 pickle 純 JSON 封存。結合法定檔位、雙層大盤／板塊解耦、期交所即時夜盤、T−1 籌碼宏觀與物理除息門檻。</dd>
+        </div>
       </dl>
     </section>
 
     <section id="method" class="method" aria-labelledby="method-title">
       <header class="section-head">
-        <h2 id="method-title">模型架構</h2>
-        <p>T 是發報日。四個期限皆以 T 日原始收盤價為比較基準。</p>
+        <h2 id="method-title">系統架構</h2>
+        <p>T 是發報日。四個期限皆以 T 日原始收盤價為比較基準，請於下方切換檢視 V1、V2、V3 各自完整的資料流、模型結構與凍結參數。</p>
       </header>
-      <figure class="network" aria-labelledby="flow-title">
-        <figcaption class="network-head"><h3 id="flow-title">從行情來源到開盤方向</h3><span>台灣時間 20:00 生效</span></figcaption>
-        <p class="network-help">移至或點選節點，查看資料、判定規則與連接路徑。</p>
-        <div class="network-grid" id="network-grid">
-          <canvas class="network-wires" aria-hidden="true"></canvas>
-          <section class="network-layer network-sources" aria-label="輸入資料">
-            <h4>資料來源</h4>
-            <button type="button" class="network-node primary-node" data-node="market" data-detail="VM 保存證交所每日原始回應及實際收件時間。成交量用於特徵，T 日原始收盤與到期日正式開盤用於結算。"><strong>證交所 · 台股日行情</strong><small>原始開高低收、成交量</small></button>
-            <button type="button" class="network-node primary-node" data-node="roster" data-detail="以元大申贖清單的生效日確認 T 日 50 檔，保留原始頁面和收件指紋。這份清單界定當天的推論與評分名單。"><strong>元大 · 0050 名單</strong><small>鎖定發報日的 50 檔</small></button>
-            <button type="button" class="network-node optional-node" data-node="overseas" data-detail="可匯入 SPY、NVDA、VIX，以及 20:00 前已完成的臺指夜盤特徵。目前 VM 未定時收件，只有具發布及實收時間的快照可進模型。"><strong>美股、臺指夜盤</strong><small>選用來源 · 尚未排程</small></button>
-            <button type="button" class="network-node optional-node" data-node="flow" data-detail="可匯入美元／台幣變動、個股外資與投信的單日及五日籌碼。與當日股池對齊後才入模，現在沒有 VM 定時收件。"><strong>匯率與法人籌碼</strong><small>選用來源 · 尚未排程</small></button>
-          </section>
-          <section class="network-layer" aria-label="收件與特徵">
-            <h4>收件與特徵</h4>
-            <button type="button" class="network-node" data-node="clock" data-from="market roster overseas flow" data-detail="先核對交易日、股池及來源身分。外部特徵的發布時間須早於或等於實收時間，且實收須在本次模型快照建立前。"><strong>來源與時間對齊</strong><small>驗證交易日及實收時間</small></button>
-            <button type="button" class="network-node" data-node="features" data-from="clock" data-detail="由原始日線計算報酬、日內區間、相對量、波動率、RSI 與市場敏感度。市場背景只由固定訓練十檔產生。"><strong>建立個股特徵</strong><small>價量、波動與市場背景</small></button>
-            <button type="button" class="network-node mix-node" data-node="snapshot" data-from="features" data-detail="按發報當下可取得的資料建立輸入矩陣。缺值及來源是否可用都會保留，系統可使用訓練先驗處理缺來源的情境。"><strong>建立發報快照</strong><small>保留缺值與可用狀態</small></button>
-          </section>
-          <section class="network-layer network-models" aria-label="凍結的四期限模型">
-            <h4>模型與機率</h4>
-            <button type="button" class="network-node model-node" data-node="fusion" data-from="snapshot training" data-detail="各資料來源以自己的邏輯斯模型產生機率。第二層接收各來源機率與可用狀態，再做機率校準。T+1 和 T+30 各有自己的一套參數。"><strong>分來源加權</strong><small>來源機率 → 合併 → 校準</small></button>
-            <button type="button" class="network-node model-node" data-node="linear" data-from="snapshot training" data-detail="各期限各用一個邏輯斯模型處理價量特徵，再校準機率。跨市場因子與籌碼目前不在 T+5、T+10 的推論公式裡。"><strong>價量線性模型</strong><small>價量特徵 → 機率 → 校準</small></button>
-            <button type="button" class="network-node training-node" data-node="training" data-detail="只有專案固定十檔用於訓練、校準及選模。時間切割時保留目標日已到期的標籤，避免未來開盤價流入訓練。"><strong>固定十檔歷史訓練</strong><small>時間切割、校準、門檻</small></button>
-          </section>
-          <section class="network-layer network-outputs" aria-label="依期限輸出方向">
-            <h4>預測輸出</h4>
-            <button type="button" class="network-node verdict" data-node="h1" data-from="fusion" data-detail="預測下一交易日正式開盤是否高於 T 日原始收盤。機率達 58.77% 左右即判上漲，實際發報使用凍結的全精度門檻。"><strong>T+1</strong><small>分來源加權 · 58.77%</small></button>
-            <button type="button" class="network-node verdict" data-node="h5" data-from="linear" data-detail="預測第 5 個交易日正式開盤是否高於 T 日原始收盤。使用此期限專屬的價量模型，機率達 50% 就判上漲。"><strong>T+5</strong><small>價量線性 · 50%</small></button>
-            <button type="button" class="network-node verdict" data-node="h10" data-from="linear" data-detail="預測第 10 個交易日正式開盤是否高於 T 日原始收盤。模型獨立於 T+5 訓練，採 50% 分界。"><strong>T+10</strong><small>價量線性 · 50%</small></button>
-            <button type="button" class="network-node verdict" data-node="h30" data-from="fusion" data-detail="預測第 30 個交易日正式開盤是否高於 T 日原始收盤。各來源的合併係數與 T+1 各自估計，判定線為 50%。"><strong>T+30</strong><small>分來源加權 · 50%</small></button>
-          </section>
-        </div>
-        <div class="network-legend"><span>推論資料流</span><span>選用來源與離線訓練</span></div>
-        <div class="network-settlement">
-          <button type="button" class="network-node" data-node="delivery" data-from="h1 h5 h10 h30" data-detail="每批保留 50 檔乘上四個期限的機率、門檻、版本指紋和實際發報回執。20:00 前由獨立連線讀回才算及時。"><strong>發報入帳</strong><small>200 筆與獨立回執</small></button>
-          <button type="button" class="network-node" data-node="settle" data-from="delivery" data-detail="到期後，以正式開盤價對照發報日原始收盤。平盤列未上漲，缺報、遲報與缺正式答案保留在分母。"><strong>到期結算</strong><small>正式開盤比 T 日原始收盤</small></button>
-          <button type="button" class="network-node" data-node="report" data-from="settle" data-detail="VM 保存逐檔成績、日常執行狀態與彙總。需要上站時只匯出期限、到期日、命中與覆蓋等計數。網站同步目前暫停。"><strong>紀錄與成果</strong><small>留存評分 · 可按需匯出</small></button>
-        </div>
-        <div class="network-tooltip" id="network-tooltip" role="tooltip" hidden><strong></strong><p></p></div>
-      </figure>
-      <details class="model-weights">
-        <summary>查看分來源模型的合併係數</summary>
-        <p class="table-note">下表是機率進入合併模型時的對數勝算係數。模型另外使用各來源的資料可用狀態，再做機率校準。</p>
-        <div class="table-scroll" role="region" aria-label="分來源模型係數" tabindex="0">
-          <table>
-            <thead><tr><th scope="col">來源</th><th scope="col">T+1</th><th scope="col">T+30</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">台股價量</th><td>+1.310</td><td>−0.182</td></tr>
-              <tr><th scope="row">美股</th><td>+0.233</td><td>−4.101</td></tr>
-              <tr><th scope="row">臺指夜盤</th><td>−0.138</td><td>+0.191</td></tr>
-              <tr><th scope="row">匯率</th><td>−0.308</td><td>+0.178</td></tr>
-              <tr><th scope="row">法人籌碼</th><td>+0.031</td><td>+1.562</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </details>
+      <div class="arch-tabs" role="tablist" aria-label="切換模型架構">
+        <button type="button" role="tab" id="arch-tab-v1" data-arch-tab="v1" aria-controls="arch-panel-v1" aria-selected="false" tabindex="-1">
+          <strong>V1 · 基準模型</strong><small>分來源加權與價量線性</small>
+        </button>
+        <button type="button" role="tab" id="arch-tab-v2" data-arch-tab="v2" aria-controls="arch-panel-v2" aria-selected="false" tabindex="-1">
+          <strong>V2 · 夜盤與除息</strong><small>19:50 三層備援與現金股利校準</small>
+        </button>
+        <button type="button" role="tab" id="arch-tab-v3" data-arch-tab="v3" aria-controls="arch-panel-v3" aria-selected="true" tabindex="0">
+          <strong>V3 · 五方向結構化</strong><small>雙層解耦、BIN 整合與物理除息</small>
+        </button>
+      </div>
+
+      <div class="arch-panel" id="arch-panel-v1" role="tabpanel" aria-labelledby="arch-tab-v1" data-arch-panel="v1" hidden>
+        <figure class="network" aria-labelledby="flow-title-v1">
+          <figcaption class="network-head"><h3 id="flow-title-v1">V1 · 基準封存架構（2000_future_open_above_anchor_close_v1）</h3><span>台灣時間 20:00 生效 · 19:55／19:58 發報</span></figcaption>
+          <p class="network-help">移至或點選節點，查看 V1 的資料來源、判定規則與連接路徑。</p>
+          <div class="network-grid">
+            <canvas class="network-wires" aria-hidden="true"></canvas>
+            <section class="network-layer network-sources" aria-label="輸入資料">
+              <h4>資料來源</h4>
+              <button type="button" class="network-node primary-node" data-node="v1-market" data-detail="VM 保存證交所每日原始回應及實際收件時間。成交量用於特徵，T 日原始收盤與到期日正式開盤用於結算。"><strong>證交所 · 台股日行情</strong><small>原始開高低收、成交量</small></button>
+              <button type="button" class="network-node primary-node" data-node="v1-roster" data-detail="以元大申贖清單的生效日確認 T 日 50 檔，保留原始頁面和收件指紋。這份清單界定當天的推論與評分名單。"><strong>元大 · 0050 名單</strong><small>鎖定發報日的 50 檔</small></button>
+              <button type="button" class="network-node optional-node" data-node="v1-overseas" data-detail="可匯入 SPY、NVDA、VIX，以及 20:00 前已完成的臺指夜盤特徵。目前 V1 於 VM 未定時收件，只有具發布及實收時間的快照可進模型。"><strong>美股、臺指夜盤</strong><small>選用來源 · V1 未排程</small></button>
+              <button type="button" class="network-node optional-node" data-node="v1-flow" data-detail="可匯入美元／台幣變動、個股外資與投信的單日及五日籌碼。與當日股池對齊後才入模，V1 在 VM 上未排程此來源。"><strong>匯率與法人籌碼</strong><small>選用來源 · V1 未排程</small></button>
+            </section>
+            <section class="network-layer" aria-label="收件與特徵">
+              <h4>收件與特徵</h4>
+              <button type="button" class="network-node" data-node="v1-clock" data-from="v1-market v1-roster v1-overseas v1-flow" data-detail="先核對交易日、股池及來源身分。外部特徵的發布時間須早於或等於實收時間，且實收須在本次模型快照建立前。"><strong>來源與時間對齊</strong><small>驗證交易日及實收時間</small></button>
+              <button type="button" class="network-node" data-node="v1-features" data-from="v1-clock" data-detail="由原始日線計算 18 項價量特徵，包含 1–60 日報酬、跳空、日內區間、相對量、波動率、RSI、Beta 與固定十檔市場背景。"><strong>建立 18 項價量特徵</strong><small>價量、波動與市場背景</small></button>
+              <button type="button" class="network-node mix-node" data-node="v1-snapshot" data-from="v1-features" data-detail="按發報當下可取得的資料建立輸入矩陣。缺值及來源是否可用都會保留，系統可使用訓練先驗處理缺來源的情境。"><strong>建立發報快照</strong><small>保留缺值與可用狀態</small></button>
+            </section>
+            <section class="network-layer network-models" aria-label="凍結的四期限模型">
+              <h4>模型與機率</h4>
+              <button type="button" class="network-node model-node" data-node="v1-fusion" data-from="v1-snapshot v1-training" data-detail="各資料來源以自己的邏輯斯模型產生機率。第二層接收各來源機率與可用狀態，再做 Platt 機率校準。T+1 和 T+30 各有獨立參數。"><strong>分來源加權</strong><small>來源機率 → 合併 → 校準</small></button>
+              <button type="button" class="network-node model-node" data-node="v1-linear" data-from="v1-snapshot v1-training" data-detail="各期限各用一個 L2 邏輯斯模型處理 18 項價量特徵，再做機率校準。跨市場因子與籌碼不在 T+5、T+10 的推論公式裡。"><strong>價量線性模型</strong><small>18 項價量 → 機率 → 校準</small></button>
+              <button type="button" class="network-node training-node" data-node="v1-training" data-detail="只有專案固定十檔用於訓練（756 日）、校準（63 日）及選模（63 日）。時間切割只保留目標日已到期的標籤，避免未來開盤價流入。"><strong>固定十檔歷史訓練</strong><small>756+63+63 日切割與校準</small></button>
+            </section>
+            <section class="network-layer network-outputs" aria-label="依期限輸出方向">
+              <h4>預測輸出</h4>
+              <button type="button" class="network-node verdict" data-node="v1-h1" data-from="v1-fusion" data-detail="預測下一交易日正式開盤是否高於 T 日原始收盤。採雙向門檻 58.77%（0.587734），實際發報使用凍結的全精度門檻。"><strong>T+1</strong><small>分來源加權 · 58.77%</small></button>
+              <button type="button" class="network-node verdict" data-node="v1-h5" data-from="v1-linear" data-detail="預測第 5 個交易日正式開盤是否高於 T 日原始收盤。使用此期限專屬的 18 特徵價量線性模型，機率達 50% 即判上漲。"><strong>T+5</strong><small>價量線性 · 50%</small></button>
+              <button type="button" class="network-node verdict" data-node="v1-h10" data-from="v1-linear" data-detail="預測第 10 個交易日正式開盤是否高於 T 日原始收盤。模型獨立於 T+5 訓練，採 50% 分界。"><strong>T+10</strong><small>價量線性 · 50%</small></button>
+              <button type="button" class="network-node verdict" data-node="v1-h30" data-from="v1-fusion" data-detail="預測第 30 個交易日正式開盤是否高於 T 日原始收盤。各來源合併係數與 T+1 各自估計，判定線為 50%。"><strong>T+30</strong><small>分來源加權 · 50%</small></button>
+            </section>
+          </div>
+          <div class="network-legend"><span>推論資料流</span><span>選用來源與離線訓練</span></div>
+          <div class="network-settlement">
+            <button type="button" class="network-node" data-node="v1-delivery" data-from="v1-h1 v1-h5 v1-h10 v1-h30" data-detail="每批保留 50 檔乘上四個期限的機率、門檻、版本指紋和實際發報回執。20:00 前由獨立連線讀回才算及時。"><strong>發報入帳</strong><small>200 筆與獨立回執</small></button>
+            <button type="button" class="network-node" data-node="v1-settle" data-from="v1-delivery" data-detail="到期後，以正式開盤價對照發報日原始收盤。平盤列未上漲，缺報、遲報與缺正式答案保留在分母。"><strong>到期結算</strong><small>正式開盤比 T 日原始收盤</small></button>
+            <button type="button" class="network-node" data-node="v1-report" data-from="v1-settle" data-detail="VM 保存逐檔成績、日常執行狀態與彙總，作為 V2 與 V3 平行對照的共同基準線。"><strong>紀錄與成果</strong><small>留存評分 · 共同基準</small></button>
+          </div>
+          <div class="network-tooltip" id="network-tooltip-v1" role="tooltip" hidden><strong></strong><p></p></div>
+        </figure>
+        <details class="model-weights">
+          <summary>查看 V1 分來源模型的合併係數與凍結設定</summary>
+          <p class="table-note">下表是 V1 機率進入第二層合併模型時的對數勝算係數。模型另搭配各來源的資料可用狀態指標，再做 Platt 機率校準。</p>
+          <div class="table-scroll" role="region" aria-label="V1 分來源模型係數" tabindex="0">
+            <table>
+              <thead><tr><th scope="col">來源</th><th scope="col">T+1（門檻 58.77%）</th><th scope="col">T+30（門檻 50.0%）</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">台股價量</th><td>+1.310</td><td>−0.182</td></tr>
+                <tr><th scope="row">美股</th><td>+0.233</td><td>−4.101</td></tr>
+                <tr><th scope="row">臺指夜盤</th><td>−0.138</td><td>+0.191</td></tr>
+                <tr><th scope="row">匯率</th><td>−0.308</td><td>+0.178</td></tr>
+                <tr><th scope="row">法人籌碼</th><td>+0.031</td><td>+1.562</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </div><!-- end-arch-panel-v1 -->
+
+      <div class="arch-panel" id="arch-panel-v2" role="tabpanel" aria-labelledby="arch-tab-v2" data-arch-panel="v2" hidden>
+        <figure class="network" aria-labelledby="flow-title-v2">
+          <figcaption class="network-head"><h3 id="flow-title-v2">V2 · 19:50 夜盤疊加與除息校準架構（2000_future_open_above_anchor_close_v2）</h3><span>19:50 快照截止 · 19:53／19:57 發報</span></figcaption>
+          <p class="network-help">移至或點選節點，查看 V2 的三層夜盤降級路徑、純現金除息校準與凍結規則。</p>
+          <div class="network-grid">
+            <canvas class="network-wires" aria-hidden="true"></canvas>
+            <section class="network-layer network-sources" aria-label="輸入資料">
+              <h4>資料來源</h4>
+              <button type="button" class="network-node primary-node" data-node="v2-market" data-detail="與 V1 共用證交所官方未還原日行情與唯讀暖身序列，先同步再檢查 T 日收盤已於 19:50 前實收。"><strong>證交所 · 台股日行情</strong><small>共用未還原日線與成交量</small></button>
+              <button type="button" class="network-node primary-node" data-node="v2-roster" data-detail="於交易日 08:36／08:48 驗證元大 0050 生效名單並保存雜湊指紋，確保與 V1 同日股池一致。"><strong>元大 · 0050 名單</strong><small>08:36／08:48 驗證 50 檔</small></button>
+              <button type="button" class="network-node primary-node" data-node="v2-cash-src" data-detail="於 19:44／19:47 收取證交所 TWT48U 除權息預告，僅篩選標示為純現金「息」、現金股利大於 0 且無衝突的標的。"><strong>證交所 · TWT48U 除息預告</strong><small>19:44 收件 · 篩選純現金股利</small></button>
+              <button type="button" class="network-node optional-node" data-node="v2-night-src" data-detail="於 19:47:30／19:49:10 嘗試收取同月臺指期日盤收盤與富果一分 K 夜盤。若金鑰或行情缺件，系統自動降級而不中斷發報。"><strong>富果／期交所 · 同月臺指夜盤</strong><small>19:47–19:49 · 缺件自動備援</small></button>
+            </section>
+            <section class="network-layer" aria-label="19:50 快照與特徵">
+              <h4>19:50 快照與特徵</h4>
+              <button type="button" class="network-node" data-node="v2-clock" data-from="v2-market v2-roster v2-cash-src v2-night-src" data-detail="嚴格套用 19:50:00 快照上限。核對臺指期近月契約與日盤收盤是否同月同日，逾期收件只留作稽核不入模。"><strong>19:50 截止與同月契約驗證</strong><small>嚴格過濾 19:50 後收件</small></button>
+              <button type="button" class="network-node" data-node="v2-features" data-from="v2-clock" data-detail="建立 18 項價量特徵與 60 日個股市場敏感度（f_beta_60），同時依 T 日收盤價計算除息區間內的現金殖利率。"><strong>18 項價量與 60 日 Beta</strong><small>個股價量、波動與除息殖利率</small></button>
+              <button type="button" class="network-node mix-node" data-node="v2-gate" data-from="v2-features" data-detail="依 19:50 前實收狀態判定 T+1 夜盤層級：五分鐘內完成 K 線採 beta；僅有 15:00 開盤採 opening；全缺則採 price_only。"><strong>夜盤三層狀態與除息判定</strong><small>beta → opening → price_only</small></button>
+            </section>
+            <section class="network-layer network-models" aria-label="分層模型與事件校準">
+              <h4>模型與事件校準</h4>
+              <button type="button" class="network-node model-node" data-node="v2-t1-model" data-from="v2-gate v2-training" data-detail="beta 狀態在重訓純價量機率上疊加 0.2 × clip(r_tx/0.5%, −2, 2) × clip(beta, 0, 2) 對數勝算；opening 改用 15:00 開盤專屬線性模型；price_only 採重訓純價量模型。"><strong>T+1 三層夜盤／價量模型</strong><small>重訓純價量＋夜盤 Beta 疊加</small></button>
+              <button type="button" class="network-node model-node" data-node="v2-cash-model" data-from="v2-gate v2-training" data-detail="保留 V1 基準輸出與未除息校準曲線，僅在 (T, 目標日] 出現合格純現金股利時，依每 1% 殖利率下調對數勝算（T+5: −0.2738；T+10: −0.2161）。"><strong>T+5／T+10 純現金除息校準</strong><small>事件驅動對數勝算修正</small></button>
+              <button type="button" class="network-node model-node" data-node="v2-h30-model" data-from="v2-gate v2-training" data-detail="T+30 未引入額外外部特徵，直接沿用 V1 封存之分來源加權模型與 50% 分界線，維持長期限穩定性。"><strong>T+30 沿用 V1 封存模型</strong><small>與 V1 相同參數與門檻</small></button>
+              <button type="button" class="network-node training-node" data-node="v2-training" data-detail="所有重訓價量、夜盤開盤與除息事件係數皆於 2026/03/23 之前在固定十檔完成估計與封存，外部成分股絕不進入訓練。"><strong>固定十檔 2026/03/23 前重訓</strong><small>獨立封存參數與雜湊檢核</small></button>
+            </section>
+            <section class="network-layer network-outputs" aria-label="依期限輸出方向">
+              <h4>預測輸出</h4>
+              <button type="button" class="network-node verdict" data-node="v2-h1" data-from="v2-t1-model" data-detail="T+1 依實收夜盤狀態自動選用門檻：beta 與純價量備援採 44.67%（0.446684），15:00 開盤備援採 50.0%，並於站上公開當日備援標籤。"><strong>T+1</strong><small>三層夜盤／價量 · 44.67%</small></button>
+              <button type="button" class="network-node verdict" data-node="v2-h5" data-from="v2-cash-model" data-detail="第 5 個交易日開盤方向預測。無除息股維持既定校準，受純現金股利影響標的依殖利率下調上漲機率，判定線 50%。"><strong>T+5</strong><small>純現金除息校準 · 50%</small></button>
+              <button type="button" class="network-node verdict" data-node="v2-h10" data-from="v2-cash-model" data-detail="第 10 個交易日開盤方向預測。僅對區間內公告純現金股利的標的套用對數勝算下調，判定線 50%。"><strong>T+10</strong><small>純現金除息校準 · 50%</small></button>
+              <button type="button" class="network-node verdict" data-node="v2-h30" data-from="v2-h30-model" data-detail="第 30 個交易日開盤方向預測，與 V1 封存基準完全一致，判定線為 50%。"><strong>T+30</strong><small>沿用 V1 封存 · 50%</small></button>
+            </section>
+          </div>
+          <div class="network-legend"><span>推論資料流</span><span>選用來源與離線訓練</span></div>
+          <div class="network-settlement">
+            <button type="button" class="network-node" data-node="v2-delivery" data-from="v2-h1 v2-h5 v2-h10 v2-h30" data-detail="於 19:53／19:57 寫入獨立 V2 帳本，每批同時保存 200 筆機率、夜盤備援狀態、除息影響檔數與相對 V1 改判數。"><strong>獨立帳本入帳</strong><small>19:53／19:57 · 記錄備援狀態</small></button>
+            <button type="button" class="network-node" data-node="v2-settle" data-from="v2-delivery" data-detail="於 16:19／18:39／20:11 同步證交所行情結算，與 V1 共同到期日成對計算命中率、Brier 與最弱五檔。"><strong>雙版到期結算</strong><small>同日同池對照 V1</small></button>
+            <button type="button" class="network-node" data-node="v2-report" data-from="v2-settle" data-detail="寫出私人 evaluation.json 與公開彙總，透過簽章端點同步策略別、命中與覆蓋計數，不外流逐股機率。"><strong>簽章彙總與稽核</strong><small>僅傳彙總計數 · 隱私隔離</small></button>
+          </div>
+          <div class="network-tooltip" id="network-tooltip-v2" role="tooltip" hidden><strong></strong><p></p></div>
+        </figure>
+        <details class="model-weights">
+          <summary>查看 V2 夜盤三層規則與除息事件校準參數</summary>
+          <p class="table-note">V2 在 19:50 快照後依序套用下列凍結參數；除息係數僅作用於 `(T, 目標日]` 內存在單一明確純現金股利的標的。</p>
+          <div class="table-scroll" role="region" aria-label="V2 凍結參數表" tabindex="0">
+            <table>
+              <thead><tr><th scope="col">期限／分支</th><th scope="col">模型與調整公式</th><th scope="col">凍結參數</th><th scope="col">判定門檻</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">T+1 · 夜盤 Beta（主）</th><td>重訓純價量＋對數勝算疊加</td><td>+0.20 × clip(r_tx / 0.5%, −2, 2) × clip(β_60, 0, 2)</td><td>44.67%</td></tr>
+                <tr><th scope="row">T+1 · 15:00 開盤（次）</th><td>夜盤開盤專屬線性模型</td><td>f_evening_open 權重 +0.0393</td><td>50.0%</td></tr>
+                <tr><th scope="row">T+1 · 純價量（備援）</th><td>18 項價量重訓邏輯斯模型</td><td>缺有效夜盤時自動啟用</td><td>44.67%</td></tr>
+                <tr><th scope="row">T+5 · 除息校準</th><td>未除息校準＋現金殖利率平移</td><td>截距 +0.6436、斜率 +0.4623、每 1% 現金 −0.2738</td><td>50.0%</td></tr>
+                <tr><th scope="row">T+10 · 除息校準</th><td>未除息校準＋現金殖利率平移</td><td>截距 +0.6982、斜率 0.0000、每 1% 現金 −0.2161</td><td>50.0%</td></tr>
+                <tr><th scope="row">T+30</th><td>沿用 V1 封存分來源加權</td><td>與 V1 T+30 係數一致</td><td>50.0%</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </div><!-- end-arch-panel-v2 -->
+
+      <div class="arch-panel" id="arch-panel-v3" role="tabpanel" aria-labelledby="arch-tab-v3" data-arch-panel="v3">
+        <figure class="network" aria-labelledby="flow-title-v3">
+          <figcaption class="network-head"><h3 id="flow-title-v3">V3 · 五方向結構化多期限架構（2000_future_open_above_anchor_close_v3）</h3><span>19:50 快照 · 19:52／19:56:30 純 JSON 推論</span></figcaption>
+          <p class="network-help">移至或點選節點，查看 V3 的全免付費即時來源、111 項因果特徵、雙層解耦與各期限冠軍結構。</p>
+          <div class="network-grid">
+            <canvas class="network-wires" aria-hidden="true"></canvas>
+            <section class="network-layer network-sources" aria-label="輸入資料">
+              <h4>資料來源（全官方／公開）</h4>
+              <button type="button" class="network-node primary-node" data-node="v3-market" data-detail="與既有帳本唯讀共用證交所每日原始開高低收與元大 0050 生效名單（08:38／08:50 驗證），確保 50 檔同池一致。"><strong>證交所日行情＋元大 50 檔</strong><small>原始 OHLCV 與生效名單</small></button>
+              <button type="button" class="network-node primary-node" data-node="v3-taifex" data-detail="19:36 收取期交所 OpenAPI（TX／TE 13:45 日盤收盤與前夜盤 05:00 收盤）；19:46:30 透過期交所 MIS 即時接口抓取 TXF／EXF 15:00 夜盤開盤與最新價。"><strong>期交所 OpenAPI＋MIS 即時夜盤</strong><small>TX／TE 日夜盤與即時 TXF／EXF</small></button>
+              <button type="button" class="network-node primary-node" data-node="v3-cash-src" data-detail="19:36 同步證交所 TWT48U 除權息預告，萃取 (T, 目標日] 內純現金股利殖利率，直接送入零參數物理門檻。"><strong>證交所 · TWT48U 除息預告</strong><small>19:36 收件 · 物理除息殖利率</small></button>
+              <button type="button" class="network-node optional-node" data-node="v3-flow" data-detail="19:36 收取證交所 T86 三大法人與 MI_MARGN 融資融券，並嚴格套用 T−1 滯後規則（當日籌碼絕不進入當日特徵）；缺件時以固定十檔訓練中位數補齊。"><strong>證交所 T−1 法人與融資融券</strong><small>T86／MI_MARGN · 嚴格滯後一日</small></button>
+              <button type="button" class="network-node optional-node" data-node="v3-macro" data-detail="19:36 收取 8 檔全球宏觀與美股（SMH、TSM、SPY、XLF、^VIX、^TNX、^IRX、TWD=X），每筆柱狀圖嚴格要求 UTC 時間早於快照兩小時以上。"><strong>Yahoo 全球宏觀與美股</strong><small>8 檔 PIT 序列 · UTC−2h 截斷</small></button>
+            </section>
+            <section class="network-layer" aria-label="因果特徵與物理門檻">
+              <h4>因果特徵與物理門檻</h4>
+              <button type="button" class="network-node" data-node="v3-clock" data-from="v3-market v3-taifex v3-cash-src v3-flow v3-macro" data-detail="所有來源均檢查收件時間小於 19:50、籌碼小於發報日 T、美股序列小於 UTC−2h。歷史特徵管線已通過 57,727,548 格嚴格因果前綴稽核。"><strong>19:50 與 T−1／UTC 因果稽核</strong><small>5,772 萬格前綴零洩漏驗證</small></button>
+              <button type="button" class="network-node" data-node="v3-features" data-from="v3-clock" data-detail="依五方向消融萃取 111 項因果特徵：A 微結構代理、B 期貨 13:30→13:45 領先基差與 15:00 Z 分數、C 滯後籌碼與美股宏觀、E 弱股異質波動與量價交互。"><strong>111 項五方向因果特徵</strong><small>A微結構／B期貨／C籌碼宏觀／E異質</small></button>
+              <button type="button" class="network-node mix-node" data-node="v3-hurdle" data-from="v3-features" data-detail="依證交所法定跳動檔位（含 2027/07/05 千元股改 1 元規則）計算平盤物理障礙，並在 T+5／T+10 直接疊加未稀釋現金殖利率（hurdle = 殖利率 + γ·檔位比）。"><strong>法定檔位＋零參數物理除息門檻</strong><small>零估計參數 · 平盤列未上漲</small></button>
+            </section>
+            <section class="network-layer network-models" aria-label="雙層解耦結構化引擎">
+              <h4>雙層解耦結構化引擎</h4>
+              <button type="button" class="network-node model-node" data-node="v3-layer1" data-from="v3-hurdle v3-training" data-detail="層一僅由固定十檔估計當日大盤共同報酬與無截距科技／金融板塊差，搭配 Vasicek 貝塔縮減投影至各檔，確保 50 檔外部標的絕不回流訓練。"><strong>層一：固定十檔大盤與板塊模型</strong><small>共因解耦＋貝塔縮減（atol=1e-12）</small></button>
+              <button type="button" class="network-node model-node" data-node="v3-bin" data-from="v3-layer1 v3-training" data-detail="針對 T+1 與 T+30，以固定十檔 4 折開發集估計 BIN 去冗餘對數勝算權重，結合厚尾 Student-t、三類有序、分位數 QCRPS 與非線性 RFF 專家並維持零均數偏移。"><strong>層二：BIN 去冗餘對數勝算整合</strong><small>Student-t＋三類有序＋QCRPS＋RFF</small></button>
+              <button type="button" class="network-node model-node" data-node="v3-qcrps" data-from="v3-layer1 v3-training" data-detail="針對 T+5 與 T+10，採用修正 L1 縮減後的分位數 CRPS（QCRPS__A+C+D+E）輸出 9 分位數報酬分布，結合氣候率平滑並以零參數物理現金門檻積分求得上漲機率。"><strong>層二：分位數 CRPS＋物理除息</strong><small>A+C+D+E 九分位分布積分</small></button>
+              <button type="button" class="network-node training-node" data-node="v3-training" data-detail="在 2023/12/29–2026/01/27 固定十檔 4 折（504 日）比較 43 組候選，嚴格依開發折 Brier 選出各期限冠軍，匯出為 496 KB 零 pickle 純 JSON（與研究輸出誤差 0.0）。"><strong>固定十檔 4 折開發選模</strong><small>43 組消融 · 零 pickle 純 JSON</small></button>
+            </section>
+            <section class="network-layer network-outputs" aria-label="依期限輸出方向">
+              <h4>預測輸出</h4>
+              <button type="button" class="network-node verdict" data-node="v3-h1" data-from="v3-bin" data-detail="T+1 採 OPT_BIN_ENSEMBLE（ST__B 25.5% + ST__C 26.3% + BASE 25.7% + B+C 22.5%），開發折 Brier 0.24128，歷史 126 日留出 63.10%，判定門檻 50%。"><strong>T+1</strong><small>BIN 四模型整合 · 50%</small></button>
+              <button type="button" class="network-node verdict" data-node="v3-h5" data-from="v3-qcrps" data-detail="T+5 採 QCRPS__A+C+D+E 搭配零參數物理現金除息門檻，開發折 Brier 0.24741，歷史 126 日含除息代理 59.13%，判定門檻 50%。"><strong>T+5</strong><small>QCRPS（A+C+D+E）· 50%</small></button>
+              <button type="button" class="network-node verdict" data-node="v3-h10" data-from="v3-qcrps" data-detail="T+10 採 QCRPS__A+C+D+E 搭配零參數物理現金除息門檻，開發折 Brier 0.24346，歷史 126 日含除息代理 65.17%，判定門檻 50%。"><strong>T+10</strong><small>QCRPS（A+C+D+E）· 50%</small></button>
+              <button type="button" class="network-node verdict" data-node="v3-h30" data-from="v3-bin" data-detail="T+30 採 OPT_BIN_ENSEMBLE（QCRPS__A+C+D+E 25.0% + ST__B+E 20.7% + QCRPS__B+C+E 33.7% + E 20.7%），開發折 Brier 0.23888，歷史 126 日留出 68.08%，判定門檻 50%。"><strong>T+30</strong><small>BIN 四模型整合 · 50%</small></button>
+            </section>
+          </div>
+          <div class="network-legend"><span>推論資料流（即時必備）</span><span>可降級補值來源與離線選模</span></div>
+          <div class="network-settlement">
+            <button type="button" class="network-node" data-node="v3-delivery" data-from="v3-h1 v3-h5 v3-h10 v3-h30" data-detail="於 19:52／19:56:30 寫入獨立 V3 帳本（/opt/twquant-opening-paper-v3），每批保存 200 筆機率、夜盤／籌碼／宏觀來源實收計數與獨立回執。"><strong>獨立帳本入帳</strong><small>19:52／19:56:30 · 200 筆回執</small></button>
+            <button type="button" class="network-node" data-node="v3-settle" data-from="v3-delivery" data-detail="於 16:31／18:49／20:24 自動結算，與 V1 及 V2 共同到期日三方成對計算命中率、Brier、兩類召回與最弱五檔。"><strong>三方共同結算</strong><small>同步對照 V1 與 V2</small></button>
+            <button type="button" class="network-node" data-node="v3-report" data-from="v3-settle" data-detail="輸出私人 evaluation.json 與三策略相容之 results.json（strategy='v3'），僅匯出彙總計數與夜盤狀態，不影響既有 V1／V2 排程。"><strong>三方報表與同步介面</strong><small>獨立隔離 · 僅匯出彙總</small></button>
+          </div>
+          <div class="network-tooltip" id="network-tooltip-v3" role="tooltip" hidden><strong></strong><p></p></div>
+        </figure>
+        <details class="model-weights">
+          <summary>查看 V3 各期限凍結冠軍、BIN 權重與五方向採納細節</summary>
+          <p class="table-note">V3 經由 32 組五方向正交排列組合＋10 組模型族交叉檢查＋BIN 去冗餘整合（共 43 組候選）篩選；切忌五方向盲目全開，而是依固定十檔 4 折開發 Brier 為每個期限選擇最適結構。</p>
+          <div class="table-scroll" role="region" aria-label="V3 各期限凍結冠軍與權重" tabindex="0">
+            <table>
+              <thead><tr><th scope="col">期限</th><th scope="col">凍結冠軍結構</th><th scope="col">成員與 BIN 對數勝算權重</th><th scope="col">物理除息門檻</th><th scope="col">開發折 Brier</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">T+1</th><td>OPT_BIN_ENSEMBLE</td><td>ST__B 25.5% · ST__C 26.3% · BASE 25.7% · B+C 22.5%</td><td>法定檔位（γ_up）</td><td>0.24128</td></tr>
+                <tr><th scope="row">T+5</th><td>QCRPS__A+C+D+E</td><td>單模型 100%（9 分位數 CRPS＋弱股 RFF）</td><td>法定檔位＋現金殖利率</td><td>0.24741</td></tr>
+                <tr><th scope="row">T+10</th><td>QCRPS__A+C+D+E</td><td>單模型 100%（9 分位數 CRPS＋弱股 RFF）</td><td>法定檔位＋現金殖利率</td><td>0.24346</td></tr>
+                <tr><th scope="row">T+30</th><td>OPT_BIN_ENSEMBLE</td><td>QCRPS__B+C+E 33.7% · QCRPS__A+C+D+E 25.0% · ST__B+E 20.7% · E 20.7%</td><td>法定檔位</td><td>0.23888</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </div><!-- end-arch-panel-v3 -->
     </section>
 
     <section id="track" class="track" aria-labelledby="track-title">
-      <header class="section-head"><h2 id="track-title">共同到期成績</h2><p>只納入兩版皆列入協定的同一發報日。缺答與遲報保留在 50 檔分母。</p></header>
+      <header class="section-head"><h2 id="track-title">共同到期成績</h2><p>只納入參與策略皆列入協定且已到期的同一發報日。缺答與遲報保留在 50 檔分母。</p></header>
       <div class="table-scroll" role="region" aria-label="累計發報驗證" tabindex="0">
         <table id="totals">
-          <thead><tr><th scope="col">期限</th><th scope="col">共同到期日數</th><th scope="col">V1 命中率</th><th scope="col">V2 命中率</th><th scope="col">V2 命中差</th><th scope="col">V1／V2 及時覆蓋</th></tr></thead>
-          <tbody><tr><td colspan="6">尚無共同到期批次</td></tr></tbody>
+          <thead>
+            <tr>
+              <th scope="col">期限</th>
+              <th scope="col">共同到期日數</th>
+              <th scope="col">V1 命中率</th>
+              <th scope="col">V2 命中率</th>
+              <th scope="col">V3 命中率</th>
+              <th scope="col">V2／V3 較 V1 差</th>
+              <th scope="col">V1／V2／V3 及時覆蓋</th>
+            </tr>
+          </thead>
+          <tbody><tr><td colspan="7">尚無共同到期批次</td></tr></tbody>
         </table>
       </div>
       <details id="history" hidden>

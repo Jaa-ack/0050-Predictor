@@ -241,6 +241,8 @@ def parser():
     current = subs.add_parser("serve", help="啟動本機四期限開盤成果頁")
     current.add_argument("--port", type=int, default=8000)
     current.add_argument("--site-dir", type=Path, default=Path("site"))
+    current.add_argument("--extra-root", type=Path, action="append", default=[],
+                         help="額外併入顯示的策略執行目錄（例如 V2、V3 runtime 目錄）")
     web = subs.add_parser("serve-archive", help="開啟既有研究封存工作台")
     web.add_argument("--port", type=int, default=8000)
     web.add_argument('--opening-study', type=Path, help='本機 08:59 歷史模型研究目錄')
@@ -631,8 +633,9 @@ def execute(args):
     if args.command == "serve":
         import uvicorn
         from .horizon_web import create_horizon_app
-        uvicorn.run(create_horizon_app(args.root or Path('artifacts/opening-paper'),args.site_dir),
-                    host='127.0.0.1',port=args.port)
+        uvicorn.run(create_horizon_app(args.root or Path('artifacts/opening-paper'), args.site_dir,
+                                       extra_roots=args.extra_root),
+                    host='127.0.0.1', port=args.port)
         return None
     if args.command == "serve-archive":
         import uvicorn

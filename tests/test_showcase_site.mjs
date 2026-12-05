@@ -10,7 +10,7 @@ const endpoint = 'https://example.test/api/settlements';
 const env = {PAPER_WRITE_KEY:'local-test-key',PAPER_STRATEGY_WRITE_KEY:'local-strategy-key',
   DB:{prepare(){assert.fail('Unexpected DB write');}}};
 
-test('the first render explains each target before daily settlements are available', () => {
+test('the first render explains each target and lists V1, V2, and V3 before daily settlements are available', () => {
   const page = readFileSync(new URL('../site/index.html',import.meta.url),'utf8');
   const predictions = [
     ['1', /下一交易日開盤.*T 日收盤/],
@@ -21,17 +21,34 @@ test('the first render explains each target before daily settlements are availab
   for (const [target, question] of predictions) {
     const card = page.match(new RegExp(`<article[^>]*data-target="${target}"[^>]*>([\\s\\S]*?)</article>`))?.[1];
     assert.match(card ?? '',question);
+    for (const strategy of ['v1','v2','v3']) {
+      assert.match(card ?? '', new RegExp(`data-strategy="${strategy}"`));
+    }
   }
 });
 
-test('every architecture box can receive focus and has its own detailed explanation', () => {
+test('the architecture section provides a V1/V2/V3 switcher with focusable explained nodes for every model', () => {
   const page = readFileSync(new URL('../site/index.html',import.meta.url),'utf8');
-  const diagram = page.match(/<figure class="network"[\s\S]*?<\/figure>/)?.[0] ?? '';
-  const boxes = [...diagram.matchAll(/<button[^>]*data-node="([^"]+)"[^>]*data-detail="([^"]+)"/g)];
-  assert.equal(boxes.length,17);
-  assert.equal(new Set(boxes.map(([,id])=>id)).size, boxes.length);
-  assert.ok(boxes.every(([, , detail])=>detail.length>25));
-  assert.match(diagram,/id="network-tooltip"[^>]*role="tooltip"/);
+  for (const strategy of ['v1','v2','v3']) {
+    assert.match(page, new RegExp(`role="tab"[^>]*data-arch-tab="${strategy}"`));
+    const panel = page.match(new RegExp(`<div[^>]*data-arch-panel="${strategy}"[^>]*>([\\s\\S]*?)</div>\\s*(?=<!-- end-arch-panel-${strategy} -->)`))?.[1] ?? '';
+    const diagram = panel.match(/<figure class="network"[\s\S]*?<\/figure>/)?.[0] ?? '';
+    assert.ok(diagram.length > 0, `Missing network figure for ${strategy}`);
+    const boxes = [...diagram.matchAll(/<button[^>]*data-node="([^"]+)"[^>]*data-detail="([^"]+)"/g)];
+    assert.ok(boxes.length >= 17, `Expected >= 17 nodes for ${strategy}, got ${boxes.length}`);
+    const ids = new Set(boxes.map(([,id])=>id));
+    assert.equal(ids.size, boxes.length);
+    for (const [, fromList] of diagram.matchAll(/data-from="([^"]+)"/g)) {
+      for (const sourceId of fromList.split(' ').filter(Boolean)) {
+        assert.ok(ids.has(sourceId), `Dangling data-from="${sourceId}" in ${strategy} panel`);
+      }
+    }
+    assert.ok(boxes.every(([, , detail])=>detail.length>25));
+    assert.match(diagram,/class="network-tooltip"[^>]*role="tooltip"/);
+    assert.match(panel,/<details class="model-weights">/);
+  }
+  const domIds = [...page.matchAll(/\sid="([^"]+)"/g)].map(([,id])=>id);
+  assert.equal(new Set(domIds).size, domIds.length, 'Duplicate DOM id attributes found in site/index.html');
 });
 
 test('the public result contract accepts aggregate counts and rejects a ticker or future date', () => {
@@ -46,11 +63,23 @@ test('the public result contract accepts aggregate counts and rejects a ticker o
   assert.deepEqual(parseBatch({version:2,results:[pending]},'2026-12-03'),[pending]);
 });
 
-test('both strategies may report the same slot without allowing provider or stock fields', () => {
+test('V1, V2, and V3 strategies may report the same slot without allowing provider or stock fields', () => {
   const a = {...row,strategy:'v1',predicted_up:46,changed_calls:null,night_input:null};
   const b = {...row,strategy:'v2',predicted_up:43,changed_calls:3,night_input:'price_only'};
-  assert.deepEqual(parseBatch({version:3,results:[a,b]},'2026-12-04'),[a,b]);
-  for (const invalid of [[a,a],[{...b,strategy:'other'}],[{...b,predicted_up:51}],[{...b,ticker:'2330'}]]) {
+  const c = {...row,strategy:'v3',predicted_up:41,changed_calls:5,night_input:'taifex_mis'};
+  const cMissing = {...row,date:'2026-12-03',target:'1',strategy:'v3',predicted_up:40,changed_calls:6,night_input:'missing'};
+  assert.deepEqual(parseBatch({version:3,results:[a,b,c]},'2026-12-04'),[a,b,c]);
+  assert.deepEqual(parseBatch({version:3,results:[cMissing]},'2026-12-04'),[cMissing]);
+  for (const invalid of [
+    [a,a],
+    [{...b,strategy:'other'}],
+    [{...b,predicted_up:51}],
+    [{...b,ticker:'2330'}],
+    [{...c,night_input:'beta'}],
+    [{...b,night_input:'taifex_mis'}],
+    [{...c,target:'5',night_input:'taifex_mis'}],
+    [{...a,changed_calls:1}],
+  ]) {
     assert.throws(()=>parseBatch({version:3,results:invalid},'2026-12-04'));
   }
 });
@@ -79,6 +108,7 @@ test('signed settlements are readable and update the same record on correction',
   storage.exec("INSERT INTO paper_results VALUES ('2026-12-03','opening','settled',50,44,50,50,'2026-12-03T11:00:00Z')");
   storage.exec(readFileSync(new URL('../site/drizzle/0001_horizon_results.sql',import.meta.url),'utf8'));
   storage.exec(readFileSync(new URL('../site/drizzle/0002_horizon_strategy_results.sql',import.meta.url),'utf8'));
+  storage.exec(readFileSync(new URL('../site/drizzle/0003_horizon_strategy_results_v3.sql',import.meta.url),'utf8'));
   const DB = {
     prepare(sql) {
       const statement = storage.prepare(sql);
@@ -104,8 +134,313 @@ test('signed settlements are readable and update the same record on correction',
   assert.deepEqual(await read(),[{...row,correct:45,updated_at:'2026-12-04T11:00:01.000Z'}]);
   const p1={...row,strategy:'v1',predicted_up:50,changed_calls:null,night_input:null,correct:46};
   const p2={...row,strategy:'v2',predicted_up:47,changed_calls:3,night_input:'price_only'};
-  assert.equal((await worker.fetch(await sign([p1,p2],Date.now(),3),config)).status,200);
+  const p3={...row,strategy:'v3',predicted_up:44,changed_calls:6,night_input:'taifex_mis',correct:47};
+  assert.equal((await worker.fetch(await sign([p1,p2,p3],Date.now(),3),config)).status,200);
   const all = await worker.fetch(new Request('https://example.test/api/results?strategies=all'),config);
-  assert.deepEqual((await all.json()).results.map(x=>[x.strategy,x.correct,x.changed_calls]),[['v1',46,null],['v2',44,3]]);
+  assert.deepEqual((await all.json()).results.map(x=>[x.strategy,x.correct,x.changed_calls,x.night_input]),
+    [['v1',46,null,null],['v2',44,3,'price_only'],['v3',47,6,'taifex_mis']]);
   assert.equal((await read())[0].correct,46);
+});
+
+test('migration 0003 preserves existing V1 and V2 rows when upgrading to V3 schema', t => {
+  const storage = new DatabaseSync(':memory:');
+  t.after(()=>storage.close());
+  storage.exec(readFileSync(new URL('../site/drizzle/0002_horizon_strategy_results.sql',import.meta.url),'utf8'));
+  storage.exec(`INSERT INTO horizon_strategy_results VALUES
+    ('v1','2026-12-04','1','2026-12-07',0,'pending',50,0,50,0,46,NULL,NULL,'2026-12-04T12:00:00Z'),
+    ('v2','2026-12-04','1','2026-12-07',0,'pending',50,0,50,0,43,3,'price_only','2026-12-04T12:00:00Z')`);
+  storage.exec(readFileSync(new URL('../site/drizzle/0003_horizon_strategy_results_v3.sql',import.meta.url),'utf8'));
+  storage.exec(`INSERT INTO horizon_strategy_results VALUES
+    ('v3','2026-12-04','1','2026-12-07',0,'pending',50,0,50,0,41,5,'taifex_mis','2026-12-04T12:00:00Z')`);
+  const rows = storage.prepare('SELECT strategy, changed_calls, night_input FROM horizon_strategy_results ORDER BY strategy').all();
+  assert.deepEqual(rows.map(r=>[r.strategy,r.changed_calls,r.night_input]),[
+    ['v1',null,null],
+    ['v2',3,'price_only'],
+    ['v3',5,'taifex_mis'],
+  ]);
+  assert.throws(()=>storage.exec(`INSERT INTO horizon_strategy_results VALUES
+    ('v3','2026-12-04','5','2026-12-11',0,'pending',50,0,50,0,41,5,'taifex_mis','2026-12-04T12:00:00Z')`));
+  assert.throws(()=>storage.exec(`INSERT INTO horizon_strategy_results VALUES
+    ('v3','2026-12-04','1','2026-12-07',0,'pending',50,0,50,0,41,5,'beta','2026-12-04T12:00:00Z')`));
+});
+
+test('showcase.js renders V1/V2/V3 results, switches architecture panels, and draws wires cleanly', async t => {
+  const page = readFileSync(new URL('../site/index.html',import.meta.url),'utf8');
+  const draws = {v1:0,v2:0,v3:0};
+
+  class FakeClassList {
+    constructor(el) { this.el = el; this.set = new Set(); }
+    toggle(name, force) {
+      const on = force === undefined ? !this.set.has(name) : Boolean(force);
+      if (on) this.set.add(name); else this.set.delete(name);
+      return on;
+    }
+    contains(name) { return this.set.has(name); }
+  }
+
+  class FakeEl {
+    constructor(tag, attrs={}) {
+      this.tagName = tag.toUpperCase();
+      this.attrs = {...attrs};
+      this.dataset = {};
+      this.children = [];
+      this.parent = null;
+      this.listeners = new Map();
+      this.style = {};
+      this.hidden = 'hidden' in attrs;
+      this.textContent = '';
+      this.classList = new FakeClassList(this);
+      this.id = attrs.id ?? '';
+      this.value = '';
+      this.options = [];
+      for (const [k,v] of Object.entries(attrs)) {
+        if (k.startsWith('data-')) {
+          const camel = k.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase());
+          this.dataset[camel] = v;
+        }
+        if (k === 'class') v.split(/\s+/).filter(Boolean).forEach(c=>this.classList.set.add(c));
+      }
+    }
+    append(...nodes) {
+      for (const n of nodes) { n.parent = this; this.children.push(n); }
+    }
+    replaceChildren(...nodes) {
+      this.children = [];
+      this.append(...nodes);
+    }
+    add(opt) {
+      this.options.push(opt);
+      if (!this.value) this.value = opt.value;
+    }
+    getAttribute(k) { return this.attrs[k] ?? null; }
+    setAttribute(k,v) { this.attrs[k] = String(v); }
+    removeAttribute(k) { delete this.attrs[k]; }
+    addEventListener(type, fn) {
+      if (!this.listeners.has(type)) this.listeners.set(type, []);
+      this.listeners.get(type).push(fn);
+    }
+    dispatch(type, event={}) {
+      event.target = event.target ?? this;
+      event.preventDefault = event.preventDefault ?? (()=>{});
+      for (const fn of this.listeners.get(type) ?? []) fn(event);
+    }
+    focus() { fakeDoc.activeElement = this; }
+    contains(other) {
+      let cur = other;
+      while (cur) { if (cur === this) return true; cur = cur.parent; }
+      return false;
+    }
+    matches(sel) {
+      return sel.split(',').some(part => {
+        part = part.trim();
+        if (part === '[hidden]') return this.hidden;
+        if (part === '[data-node]') return 'node' in this.dataset;
+        if (part === '.network-tooltip') return this.classList.contains('network-tooltip');
+        if (part.startsWith('.')) return this.classList.contains(part.slice(1));
+        return this.tagName === part.toUpperCase();
+      });
+    }
+    closest(sel) {
+      let cur = this;
+      while (cur) { if (cur.matches(sel)) return cur; cur = cur.parent; }
+      return null;
+    }
+    getBoundingClientRect() {
+      return {left:this._x ?? 10, right:(this._x ?? 10)+120, top:this._y ?? 10, bottom:(this._y ?? 10)+40, width:120, height:40};
+    }
+    get offsetWidth() { return this.closest('[hidden]') ? 0 : 800; }
+    get offsetHeight() { return this.closest('[hidden]') ? 0 : 120; }
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = node => {
+        for (const c of node.children) {
+          const hit = (
+            (sel === '[data-node]' && 'node' in c.dataset) ||
+            (sel === '[data-target]' && 'target' in c.dataset) ||
+            (sel === '[data-strategy]' && 'strategy' in c.dataset) ||
+            (sel === '[data-arch-tab]' && 'archTab' in c.dataset) ||
+            (sel === '[data-arch-panel]' && 'archPanel' in c.dataset) ||
+            (sel === '[data-score]' && 'score' in c.dataset) ||
+            (sel === '[data-status]' && 'status' in c.dataset) ||
+            (sel === 'canvas' && c.tagName === 'CANVAS') ||
+            (sel === 'figure.network' && c.tagName === 'FIGURE' && c.classList.contains('network')) ||
+            (sel === '.network-grid' && c.classList.contains('network-grid')) ||
+            (sel === '.network-tooltip' && c.classList.contains('network-tooltip')) ||
+            (sel === 'strong' && c.tagName === 'STRONG') ||
+            (sel === 'p' && c.tagName === 'P')
+          );
+          if (hit) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; }
+  }
+
+  const root = new FakeEl('body');
+  const byId = new Map();
+  const reg = (el) => { if (el.id) byId.set(el.id, el); return el; };
+
+  // Build results & track scaffolding matching site/index.html
+  root.append(reg(new FakeEl('p', {id:'latest-caption'})));
+  const pickerLabel = new FakeEl('label', {hidden:''});
+  const batchSelect = reg(new FakeEl('select', {id:'batch-day'}));
+  pickerLabel.append(batchSelect);
+  root.append(pickerLabel);
+
+  const latestResults = reg(new FakeEl('div', {id:'latest-results'}));
+  for (const target of ['1','5','10','30']) {
+    const art = new FakeEl('article', {'data-target':target});
+    for (const s of ['v1','v2','v3']) {
+      const wrap = new FakeEl('div', {'data-strategy':s});
+      wrap.append(new FakeEl('dd', {'data-score':''}), new FakeEl('dd', {'data-status':''}));
+      art.append(wrap);
+    }
+    latestResults.append(art);
+  }
+  root.append(latestResults);
+
+  const totals = reg(new FakeEl('table', {id:'totals'}));
+  totals.tBodies = [new FakeEl('tbody')];
+  root.append(totals);
+  root.append(reg(new FakeEl('tbody', {id:'daily'})));
+  root.append(reg(new FakeEl('details', {id:'history', hidden:''})));
+
+  // Build tabs + real parsed panels & nodes from site/index.html
+  for (const s of ['v1','v2','v3']) {
+    const tab = reg(new FakeEl('button', {
+      id:`arch-tab-${s}`, 'data-arch-tab':s, 'aria-selected': s==='v3' ? 'true' : 'false',
+    }));
+    root.append(tab);
+    const panel = reg(new FakeEl('div', {
+      id:`arch-panel-${s}`, 'data-arch-panel':s, ...(s==='v3' ? {} : {hidden:''}),
+    }));
+    const fig = new FakeEl('figure', {class:'network'});
+    const grid = new FakeEl('div', {class:'network-grid'});
+    const canvas = new FakeEl('canvas', {class:'network-wires'});
+    canvas.getContext = () => ({
+      setTransform() {}, clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {},
+      setLineDash() {}, stroke() {},
+      bezierCurveTo() { draws[s] += 1; },
+    });
+    grid.append(canvas);
+
+    const panelHtml = page.match(new RegExp(`<div[^>]*data-arch-panel="${s}"[^>]*>([\\s\\S]*?)</div>\\s*(?=<!-- end-arch-panel-${s} -->)`))?.[1] ?? '';
+    const gridHtml = panelHtml.match(/<div class="network-grid">([\s\S]*?)<div class="network-legend">/)?.[1] ?? '';
+    let idx = 0;
+    for (const m of panelHtml.matchAll(/<button[^>]*class="([^"]*)"[^>]*data-node="([^"]+)"(?:\s+data-from="([^"]+)")?[^>]*data-detail="([^"]+)"[^>]*><strong>([^<]+)<\/strong>/g)) {
+      const [, cls, nodeId, fromList, detail, title] = m;
+      const btn = new FakeEl('button', {class:cls, 'data-node':nodeId, ...(fromList ? {'data-from':fromList} : {}), 'data-detail':detail});
+      btn._x = 20 + (idx % 4) * 200;
+      btn._y = 20 + Math.floor(idx / 4) * 60;
+      idx += 1;
+      const strong = new FakeEl('strong');
+      strong.textContent = title;
+      btn.append(strong);
+      if (gridHtml.includes(`data-node="${nodeId}"`)) grid.append(btn); else fig.append(btn);
+    }
+    const tooltip = reg(new FakeEl('div', {id:`network-tooltip-${s}`, class:'network-tooltip', hidden:''}));
+    tooltip.append(new FakeEl('strong'), new FakeEl('p'));
+    fig.append(grid, tooltip);
+    panel.append(fig);
+    root.append(panel);
+  }
+
+  const fakeDoc = {
+    activeElement: null,
+    getElementById: id => byId.get(id) ?? null,
+    querySelectorAll: sel => root.querySelectorAll(sel),
+    createElement: tag => new FakeEl(tag),
+    addEventListener(type, fn) { root.addEventListener(type, fn); },
+  };
+  const fakeWin = {
+    devicePixelRatio: 1,
+    addEventListener() {},
+  };
+  const payload = {
+    results: [
+      {strategy:'v1',date:'2026-12-07',target:'1',target_date:'2026-12-08',matured:true,state:'settled',expected:50,correct:29,answered:50,known:50,predicted_up:38,changed_calls:null,night_input:null},
+      {strategy:'v2',date:'2026-12-07',target:'1',target_date:'2026-12-08',matured:true,state:'settled',expected:50,correct:31,answered:50,known:50,predicted_up:35,changed_calls:4,night_input:'price_only'},
+      {strategy:'v3',date:'2026-12-07',target:'1',target_date:'2026-12-08',matured:true,state:'settled',expected:50,correct:34,answered:50,known:50,predicted_up:33,changed_calls:9,night_input:'taifex_mis'},
+      {strategy:'v1',date:'2026-12-08',target:'1',target_date:'2026-12-09',matured:false,state:'pending',expected:50,correct:0,answered:50,known:0,predicted_up:40,changed_calls:null,night_input:null},
+      {strategy:'v2',date:'2026-12-08',target:'1',target_date:'2026-12-09',matured:false,state:'pending',expected:50,correct:0,answered:50,known:0,predicted_up:37,changed_calls:3,night_input:'price_only'},
+      {strategy:'v3',date:'2026-12-08',target:'1',target_date:'2026-12-09',matured:false,state:'pending',expected:50,correct:0,answered:50,known:0,predicted_up:31,changed_calls:11,night_input:'taifex_mis'},
+    ],
+  };
+
+  const saved = {
+    document: globalThis.document,
+    window: globalThis.window,
+    innerWidth: globalThis.innerWidth,
+    innerHeight: globalThis.innerHeight,
+    Option: globalThis.Option,
+    ResizeObserver: globalThis.ResizeObserver,
+    requestAnimationFrame: globalThis.requestAnimationFrame,
+    fetch: globalThis.fetch,
+  };
+  t.after(() => Object.assign(globalThis, saved));
+  Object.assign(globalThis, {
+    document: fakeDoc,
+    window: fakeWin,
+    innerWidth: 1280,
+    innerHeight: 800,
+    Option: class { constructor(text, value) { this.text = text; this.value = value; } },
+    ResizeObserver: class { observe() {} },
+    requestAnimationFrame: fn => fn(),
+    fetch: async () => ({ok:true, json: async () => payload}),
+  });
+
+  await import(`../site/showcase.js?domtest=${Date.now()}`);
+
+  // 1. Default V3 tab active, wires drawn on V3 canvas, V1/V2 hidden
+  assert.equal(byId.get('arch-panel-v3').hidden, false);
+  assert.equal(byId.get('arch-panel-v1').hidden, true);
+  assert.equal(byId.get('arch-panel-v2').hidden, true);
+  assert.ok(draws.v3 > 0, 'Expected V3 canvas wires to draw on initial load');
+
+  // 2. Clicking a V3 node opens V3 tooltip; switching to V1 resets V3 tooltip & draws V1 wires
+  const v3Node = byId.get('arch-panel-v3').querySelector('[data-node]');
+  v3Node.dispatch('click');
+  assert.equal(byId.get('network-tooltip-v3').hidden, false);
+
+  byId.get('arch-tab-v1').dispatch('click');
+  assert.equal(byId.get('network-tooltip-v3').hidden, true);
+  assert.equal(byId.get('arch-panel-v1').hidden, false);
+  assert.equal(byId.get('arch-panel-v3').hidden, true);
+  assert.equal(byId.get('arch-tab-v1').getAttribute('aria-selected'), 'true');
+  assert.ok(draws.v1 > 0, 'Expected V1 canvas wires to draw after tab switch');
+
+  // 3. ArrowRight keyboard navigation moves V1 -> V2 and draws V2 wires
+  byId.get('arch-tab-v1').dispatch('keydown', {key:'ArrowRight'});
+  assert.equal(byId.get('arch-panel-v2').hidden, false);
+  assert.equal(byId.get('arch-tab-v2').getAttribute('aria-selected'), 'true');
+  assert.ok(draws.v2 > 0, 'Expected V2 canvas wires to draw after keyboard switch');
+
+  // 4. Scoreboard displays latest date (2026-12-08) across V1/V2/V3 with V3 TAIFEX MIS badge
+  assert.equal(byId.get('latest-caption').textContent, '2026-12-08 · 20:00 盤後批次');
+  const t1Card = latestResults.querySelectorAll('[data-target]')[0];
+  const v3Slot = t1Card.querySelectorAll('[data-strategy]')[2];
+  assert.equal(v3Slot.querySelector('[data-score]').textContent, '31 檔上漲');
+  assert.match(v3Slot.querySelector('[data-status]').textContent, /期交所即時夜盤（TXF／EXF）/);
+  assert.match(v3Slot.querySelector('[data-status]').textContent, /較 V1 改判 11 檔/);
+
+  // 5. Switching batch selector to 2026-12-07 shows settled V1/V2/V3 scores
+  batchSelect.value = '2026-12-07';
+  batchSelect.dispatch('change');
+  assert.equal(v3Slot.querySelector('[data-score]').textContent, '34／50');
+
+  // 6. 3-way matched totals row for T+1 calculates V1/V2/V3 accuracy & deltas accurately
+  const t1Totals = totals.tBodies[0].children[0].children.map(c=>c.textContent);
+  assert.deepEqual(t1Totals, [
+    'T+1',
+    1,
+    '58.0%（29／50）',
+    '62.0%（31／50）',
+    '68.0%（34／50）',
+    '+2／+5 格',
+    '100.0%／100.0%／100.0%',
+  ]);
+  assert.equal(byId.get('daily').children.length, 6);
 });

@@ -1,7 +1,10 @@
 const CELLS = ['date','target','target_date','matured','state','expected','correct','answered','known'];
 const STRATEGY_CELLS = [...CELLS,'strategy','predicted_up','changed_calls','night_input'];
-const STRATEGIES = new Set(['v1','v2']);
-const NIGHT_INPUTS = new Set(['beta','opening','price_only']);
+const STRATEGIES = new Set(['v1','v2','v3']);
+const NIGHT_INPUTS = {
+  v2: new Set(['beta','opening','price_only']),
+  v3: new Set(['taifex_mis','missing']),
+};
 const TARGETS = new Set(['1','5','10','30']);
 const STATES = new Set(['pending','settled','missing_report','late','incomplete']);
 const encode = new TextEncoder();
@@ -47,8 +50,8 @@ export function parseBatch(batch, today) {
         (paired && (!STRATEGIES.has(row.strategy) ||
           !['predicted_up','changed_calls'].every(k => row[k] === null ||
               (row.answered === 50 && Number.isInteger(row[k]) && row[k] >= 0 && row[k] <= row.answered)) ||
-          (row.night_input !== null && (row.strategy !== 'v2' || row.target !== '1' ||
-            row.answered !== 50 || !NIGHT_INPUTS.has(row.night_input))) ||
+          (row.night_input !== null && (!Object.hasOwn(NIGHT_INPUTS,row.strategy) || row.target !== '1' ||
+            row.answered !== 50 || !NIGHT_INPUTS[row.strategy].has(row.night_input))) ||
           (row.strategy === 'v1' && row.changed_calls !== null))) || seen.has(slot)) throw new Error('invalid_result');
     seen.add(slot);
   }

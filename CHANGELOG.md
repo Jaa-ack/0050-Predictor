@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-05 — Sync V3 into showcase site and add interactive V1/V2/V3 architecture switcher
+
+- Upgrade the showcase web app (`site/index.html`, `site/showcase.css`, `site/showcase.js`), Cloudflare Worker (`site/worker.mjs`), and D1 schema (`site/drizzle/0003_horizon_strategy_results_v3.sql`, `meta/_journal.json`) to display V1, V2, and V3 side-by-side in the daily scoreboard, historical 126-day backtest comparison, and 3-way matched cumulative track record, including V3 TAIFEX MIS night-input labels (`taifex_mis`, `missing`).
+- Add an accessible interactive V1 / V2 / V3 architecture switcher (`role="tablist"` with keyboard navigation, scoped interactive node-and-wire canvas diagrams, tooltips, and expandable frozen parameter/weight tables for V1 source-fusion, V2 3-tier night cascade & cash-dividend calibration, and V3 5-direction decoupled BIN/QCRPS structure).
+- Extend local showcase serving (`twquant.horizon_web.create_horizon_app` and `twquant serve --extra-root`) to recognize V3 and merge V1/V2/V3 local runtimes, add standalone read-only V3 site publisher (`scripts.publish_horizon_v3_site`, isolated from V3's frozen protocol hash and V2's live timer), and rebuild `artifacts/site-preview/dist/` preserving the existing site identity.
+
 ## 2026-12-05 — Freeze and deploy parallel V3 strategy to the paper VM
 
 - Add standalone zero-pickle portable V3 model export/inference and official public live feed parsers (`twquant.horizon_v3`: TAIFEX OpenAPI `DailyMarketReportFut`, TAIFEX MIS live `TXF/EXF` night quotes, strictly T−1 TWSE `T86` and `MI_MARGN`, and UTC-gated Yahoo PIT macro/US series) plus independent VM freeze/operations/rehearsal/3-way-settlement runner (`scripts.parallel_horizon_paper_v3`) without touching V1 or V2.
