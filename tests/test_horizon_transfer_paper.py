@@ -2,9 +2,19 @@ from datetime import date, datetime
 from importlib.util import find_spec
 import json
 
+import pandas as pd
 import pytest
 
 from twquant.horizon_paper import LOCAL, cutoff_ns, summaries
+
+
+def test_feature_calendar_uses_observed_warmup_and_frozen_future_sessions():
+    from scripts import operate_horizon_transfer_paper as transfer
+
+    warmup = pd.DataFrame({'ticker': ['0050', '0050'], 'date': pd.to_datetime(['2026-10-22', '2026-10-27'])})
+    frozen = ['2026-10-22', '2026-10-23', '2026-10-27', '2026-10-28', '2026-10-29']
+    sessions = transfer.feature_calendar(warmup, frozen, '2026-10-28')
+    assert list(sessions.strftime('%Y-%m-%d')) == ['2026-10-22', '2026-10-27', '2026-10-28']
 
 
 def test_transfer_settlement_keeps_unanswered_and_unknown_slots():

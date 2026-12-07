@@ -16,7 +16,7 @@ from scripts.operate_opening_horizons import observed_bars
 from scripts.prepare_paper_operations import timer
 from scripts.research_opening_book import bar_receipts
 from scripts.research_opening_horizons import PRICE_FIELDS
-from twquant.features import _timestamps
+from twquant.features import _timestamps, observed_market_sessions
 from twquant.horizon_next.operations import locked
 from twquant.horizon_next.receipts import digest, encoded, immutable_write
 from twquant.horizon_paper import LOCAL, TARGETS, audit, cutoff_ns, is_price, schedules, summaries
@@ -75,6 +75,12 @@ def read_index(path, as_of, *, day=None):
     return ({day: prices[day]} if day is not None else prices), received
 
 
+def feature_calendar(history, frozen_sessions, day):
+    observed = observed_market_sessions(history)
+    tail = pd.DatetimeIndex([d for d in frozen_sessions if observed[-1].date().isoformat() < d <= day])
+    return observed.append(tail)
+
+
 def stage(root, reference, v3_root, start):
     pin, formal, _, _ = v3.load(v3_root, reference)
     now = datetime.now(LOCAL)
@@ -82,9 +88,9 @@ def stage(root, reference, v3_root, start):
     if root.exists() or not anchors or anchors[0] != start or now >= snapshot(start):
         raise ValueError('Require a new runtime and a declared session before its input cutoff')
     prior_sessions = [d for d in formal['market_calendar'] if d < start]
-    history = pd.read_parquet(reference / v3.HISTORY, columns=['date'])
-    first = history['date'].min().date()
-    months = pd.period_range(first, prior_sessions[-1], freq='M')
+    history = pd.read_parquet(reference / v3.HISTORY, columns=['date', 'ticker'])
+    warmup = feature_calendar(history, formal['market_calendar'], prior_sessions[-1])
+    months = pd.period_range(warmup[0], warmup[-1], freq='M')
     with TemporaryDirectory(dir=root.parent) as folder:
         staged = Path(folder) / 'runtime'
         indices = {}
@@ -96,7 +102,7 @@ def stage(root, reference, v3_root, start):
             prices, _ = read_index(path, datetime.now(LOCAL))
             covered.update(d.isoformat() for d in prices)
             indices[path.name] = _sha(path)
-        if not {d for d in prior_sessions if first.isoformat() <= d}.issubset(covered):
+        if not set(warmup.strftime('%Y-%m-%d')).issubset(covered):
             raise ValueError('Official index warmup is missing a declared session')
         policy = dict(v3_pin=pin, runner_sha256=_sha(__file__), symbols=SYMBOLS, frozen_at=datetime.now(LOCAL).isoformat(),
                       anchors=anchors, index_warmup=indices, targets=schedules(formal['market_calendar'], anchors))
@@ -142,7 +148,7 @@ def generate(root, reference, v3_root, policy, formal, model, day, *, as_of=None
                               filters=[('ticker', 'in', sorted(PRICE_SYMBOLS))])
     history = history.loc[_timestamps(history['retrieved_at'], 'retrieved_at').le(as_of)
                           & history['date'].lt(pd.Timestamp(day)), PRICE_FIELDS]
-    calendar = pd.DatetimeIndex([d for d in formal['market_calendar'] if history['date'].min().date().isoformat() <= d <= day])
+    calendar = feature_calendar(history, formal['market_calendar'], day)
     bars, index_stamp = [], None
     for name in policy['index_warmup']:
         values, _ = read_index(root / 'warmup' / name, as_of)

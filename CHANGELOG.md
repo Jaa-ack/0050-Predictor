@@ -3,6 +3,7 @@
 ## 2026-12-07 — Run the frozen V3 model on five transfer targets
 
 - Schedule an independent 20-slot paper batch for 0050, 1216, 2002, 2412 and IX0001 with official TWSE price and index receipts, a 19:50 input cutoff, immutable delivery acknowledgments and separate settlement.
+- Align index warmup to observed stock sessions, preserving the frozen calendar for scheduled issuance and maturity.
 - Show all five historical transfer results on the existing private showcase, using the corresponding V3 ensemble or quantile results for each horizon.
 
 ## 2026-12-05 — Enable V3 showcase sync on the paper VM
