@@ -56,7 +56,7 @@ def is_price(value):
             and math.isfinite(value) and value > 0)
 
 
-def summaries(target_grid, batches, markets, as_of, *, rosters=None, details=None):
+def summaries(target_grid, batches, markets, as_of, *, rosters=None, details=None, expected_per_anchor=50):
     """Keep all due slots and distinguish unfinished horizons from misses."""
     if as_of.utcoffset() is None:
         raise ValueError('Report clock requires a timezone')
@@ -67,16 +67,18 @@ def summaries(target_grid, batches, markets, as_of, *, rosters=None, details=Non
             continue
         batch = batches.get(anchor)
         timely = bool(batch and batch.get('observed_ns', cutoff_ns(anchor)) < cutoff_ns(anchor))
-        symbols = batch['rows'] if batch else dict.fromkeys((rosters or {}).get(anchor, ()))
-        if symbols and len(symbols) != 50:
+        predictions_by_stock = batch['rows'] if batch else {}
+        symbols = predictions_by_stock if len(predictions_by_stock) == expected_per_anchor else (rosters or {}).get(anchor, ())
+        if (symbols and len(set(symbols)) != expected_per_anchor) or set(predictions_by_stock) - set(symbols):
             raise ValueError('Invalid delivered constituent grid')
         initial = markets.get(anchor, {})
         for horizon, target in endpoints.items():
             matured = local >= datetime.combine(date.fromisoformat(target), SETTLEMENT, LOCAL)
             final = markets.get(target, {}) if matured else {}
             correct, answered, known = 0, 0, 0
-            for ticker, predictions in symbols.items():
-                if batch:
+            for ticker in symbols:
+                predictions = predictions_by_stock.get(ticker)
+                if predictions is not None:
                     probability = predictions[horizon]
                     threshold = batch['thresholds'][horizon]
                     if not 0 <= probability <= 1 or not 0 < threshold < 1:
@@ -85,9 +87,10 @@ def summaries(target_grid, batches, markets, as_of, *, rosters=None, details=Non
                 close = initial.get(ticker, (None, None))[1]
                 price_known = is_price(opening) and is_price(close)
                 actual = opening > close if price_known else None
-                hit = timely and price_known and (probability >= threshold) == actual
+                answered_on_time = timely and predictions is not None
+                hit = answered_on_time and price_known and (probability >= threshold) == actual
                 known += int(price_known)
-                if timely:
+                if answered_on_time:
                     answered += 1
                     correct += int(hit)
                 if matured and details is not None:
@@ -99,9 +102,9 @@ def summaries(target_grid, batches, markets, as_of, *, rosters=None, details=Non
             elif not matured:
                 state = 'pending'
             else:
-                state = 'settled' if known == 50 else 'incomplete'
+                state = 'settled' if known == answered == expected_per_anchor else 'incomplete'
             results.append(dict(date=anchor, target=horizon, target_date=target, matured=matured,
-                                state=state, expected=50, correct=correct, answered=answered, known=known))
+                                state=state, expected=expected_per_anchor, correct=correct, answered=answered, known=known))
     return results
 
 
@@ -126,7 +129,7 @@ def audit(summary, details):
         correct = sum(row['correct'] for row in settled)
         known = sum(row['known'] for row in settled)
         answered = sum(row['answered'] for row in settled)
-        timely_days = sum(row['answered'] == 50 for row in issued)
+        timely_days = sum(row['answered'] == row['expected'] for row in issued)
         recalls = {kind:hits[kind]/classes[kind] if classes[kind] else None for kind in ('up','not_up')}
         minimum = accuracy[weakest[0]] if weakest else None
         measures[horizon] = dict(matured_days=len(settled), timely_days=timely_days, expected=expected,

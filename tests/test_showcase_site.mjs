@@ -10,6 +10,16 @@ const endpoint = 'https://example.test/api/settlements';
 const env = {PAPER_WRITE_KEY:'local-test-key',PAPER_STRATEGY_WRITE_KEY:'local-strategy-key',
   DB:{prepare(){assert.fail('Unexpected DB write');}}};
 
+test('the showcase makes the five historical V3 transfers visible in their own section', () => {
+  const page = readFileSync(new URL('../site/index.html',import.meta.url), 'utf8');
+  const section = page.match(/<section[^>]*id="transfers"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
+  assert.match(section, /歷史重建/);
+  assert.match(section, /前瞻/);
+  for (const name of ['0050','1216','2002','2412','IX0001']) {
+    assert.match(section, new RegExp(`<tr[^>]*><th[^>]*>[^<]*${name}[^<]*<\\/th>(?:<td>\\d+\\.\\d+%<\\/td>){4}<\\/tr>`));
+  }
+});
+
 test('the first render explains each target and lists V1, V2, and V3 before daily settlements are available', () => {
   const page = readFileSync(new URL('../site/index.html',import.meta.url),'utf8');
   const predictions = [
@@ -53,7 +63,7 @@ test('the architecture section provides a V1/V2/V3 switcher with focusable expla
   }
   const domIds = [...page.matchAll(/\sid="([^"]+)"/g)].map(([,id])=>id);
   assert.equal(new Set(domIds).size, domIds.length, 'Duplicate DOM id attributes found in site/index.html');
-  assert.match(page, /<details class="research-extension">[\s\S]*?59\.17%[\s\S]*?52\.74%[\s\S]*?60\.21%[\s\S]*?IX0001[\s\S]*?69\.84%/);
+  assert.match(page, /<details class="research-extension">[\s\S]*?59\.17%[\s\S]*?52\.74%[\s\S]*?60\.21%/);
   assert.match(page, /aria-label="V3 五方向採納矩陣"/);
 });
 

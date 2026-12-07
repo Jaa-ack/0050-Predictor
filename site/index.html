@@ -17,6 +17,7 @@
     <nav aria-label="頁面導覽">
       <a href="#results">最新發報</a>
       <a href="#research">歷史回測</a>
+      <a href="#transfers">移轉測試</a>
       <a href="#method">系統架構</a>
       <a href="#track">共同成績</a>
     </nav>
@@ -131,16 +132,6 @@
           <div><dt>29 日偏空延伸窗</dt><dd>大盤上漲率 41.5%。V3 T+1 的 <code>OPT_BIN_ENSEMBLE</code> 命中率為 <strong>59.17%</strong>。</dd></div>
           <div><dt>19 日 19:50 夜盤重播</dt><dd>T+1 同窗 950 格，V2 為 <strong>52.74%</strong>，V3 候選單模型 <code>ST__B</code> 為 <strong>60.21%</strong>。</dd></div>
         </dl>
-        <div class="table-scroll" role="region" aria-label="外部資產零樣本移轉" tabindex="0">
-          <table>
-            <caption>外部資產零樣本移轉 · V3 研究單模型 · 126 日歷史留出準確率</caption>
-            <thead><tr><th scope="col">資產</th><th scope="col">T+1</th><th scope="col">T+5</th><th scope="col">T+10</th><th scope="col">T+30</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">0050</th><td>58.73%</td><td>64.29%</td><td>69.05%</td><td>70.63%</td></tr>
-              <tr><th scope="row">IX0001（加權指數）</th><td>62.70%</td><td>65.87%</td><td>70.63%</td><td>69.84%</td></tr>
-            </tbody>
-          </table>
-        </div>
       </details>
       <dl class="threshold-guide">
         <div>
@@ -156,6 +147,27 @@
           <dd>於 43 組候選中依固定十檔 4 折開發 Brier 選出各期限冠軍，並以零 pickle 純 JSON 封存。結合法定檔位、雙層大盤／板塊解耦、期交所即時夜盤、T−1 籌碼宏觀與物理除息門檻。</dd>
         </div>
       </dl>
+    </section>
+
+    <section id="transfers" aria-labelledby="transfers-title">
+      <header class="section-head">
+        <h2 id="transfers-title">外部標的移轉測試</h2>
+        <p>固定十檔訓練的 V3 套用到五個未參與訓練的標的。20:00 前瞻紙上發報採獨立帳本，每日 20 格。</p>
+      </header>
+      <div class="table-scroll" role="region" aria-label="五個移轉標的的歷史回測" tabindex="0">
+        <table>
+          <caption>2026/03/23–09/21 · 126 日歷史重建準確率</caption>
+          <thead><tr><th scope="col">標的</th><th scope="col">T+1</th><th scope="col">T+5</th><th scope="col">T+10</th><th scope="col">T+30</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">元大台灣 50（0050）</th><td>55.56%</td><td>64.29%</td><td>69.05%</td><td>70.63%</td></tr>
+            <tr><th scope="row">統一（1216）</th><td>55.56%</td><td>49.21%</td><td>50.79%</td><td>61.11%</td></tr>
+            <tr><th scope="row">中鋼（2002）</th><td>62.70%</td><td>48.41%</td><td>43.65%</td><td>50.00%</td></tr>
+            <tr><th scope="row">中華電（2412）</th><td>65.87%</td><td>42.06%</td><td>56.35%</td><td>66.67%</td></tr>
+            <tr><th scope="row">加權股價指數（IX0001）</th><td>62.70%</td><td>65.87%</td><td>70.63%</td><td>69.84%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">依正式 V3 各期限配方列出對應的歷史結果。T+5、T+10 採無事後除息代理的情境。加權指數以官方開收盤點數計分。</p>
     </section>
 
     <section id="method" class="method" aria-labelledby="method-title">

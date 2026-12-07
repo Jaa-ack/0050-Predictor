@@ -1,5 +1,11 @@
 # 0050 Predict 的 VM 收件與驗證
 
+## V3 外部標的正式移轉測試
+
+以既有 V3 凍結模型對 0050 ETF、1216、2002、2412 與 IX0001 推論。固定十檔維持原有訓練與同儕範圍。每個交易日保存五標的四期限共 20 格，目標日正式開盤價或指數點數與發報日原始收盤比較，平盤列未上漲。若個別標的缺合格行情，其應答格仍計入分母。加權指數取證交所官方指數開收盤，個股與 ETF 共用證交所原始日行情。 [證交所指數歷史資料](https://www.twse.com.tw/zh/indices/taiex/mi-5min-hist.html)
+
+VM 的 `twquant-horizon-transfer-*.timer` 使用獨立協定及 `/opt/twquant-opening-paper-transfer/private/runtime/`。16:03、19:25 收取指數，19:50 截止取件，19:54、19:59 嘗試發報，20:00 生效。16:36、20:39 結算並保存 `results.json` 和 `evaluation.json`。網站列出 126 日歷史重建，T+1／T+30 取正式 V3 所用的融合模型，T+5／T+10 取對應分位數模型。
+
 ## 2026-12-05 V3 獨立並行紙上發報（與 V1／V2 共同運作）
 
 V3 採用五方向排列組合消融中各期限固定十檔開發折 Brier 第一名架構（T+1 為 `OPT_BIN_ENSEMBLE`、T+5／T+10 為修正 L1 之 `QCRPS__A+C+D+E` 疊加零參數物理除息門檻、T+30 為 `OPT_BIN_ENSEMBLE`），以跨 Python 版本零 Pickle 之純 JSON 凍結模型（`v3_model.json`，SHA-256 `72d00cdb716a97fa59f2d511f3b74a2d4cdf7786153ef94099aa3d263d30e18a`，496 KB）部署至獨立目錄 `/opt/twquant-opening-paper-v3/`，完全不影響 V1、V2 與既有權重候選的帳本、模型與排程。
