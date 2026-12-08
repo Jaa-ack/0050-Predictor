@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-08 — Integrate TXO options skew, T-1 SBL balances, and PIT monthly revenue into V4/V5 research
+
+- Add V4 multi-strategy lab (`twquant.horizon_v4_lab`, `twquant.horizon_v4`) with TAIFEX `TF` financial-futures structure, US 7-sector alignment, full statutory ex-rights/ex-dividend hurdles, 19:50 multi-contract tick overlay, and verified Monday `2026-12-07` → Tuesday `2026-12-08` T+1 replay.
+- Add resumable receipted PIT historical acquirer (`scripts.acquire_v5_goal_sources`) and strictly causal PIT feature builders (`twquant.horizon_v5_sources`) for TAIFEX TXO options chains (Black-76 ATM IV, 25D/10D skew, term slope, VRP, P/C ratios), strictly T−1 TWSE/FinMind SBL balances (`TWT93U`), and strictly statutory M+1 11th monthly revenue surprises.
+- Add V5 autonomous optimization and V5-Goal full-cycle multi-regime engine (`twquant.horizon_v5_opt`, `twquant.horizon_v5`, `scripts.run_v5_goal_optimization`, `scripts.run_v5_goal_v2`) with hermetic per-horizon source routing, 100% causal fast-settling online drift (`open(T)/close(T-k)-1`), beta-regime interactions, regime-conditional climatology, 504-day multi-regime calibration, and direct monotonic classifiers, verified via 121,695,912-cell causal prefix invariance, `max_abs_diff = 0.0` external perturbation isolation, and unit tests (`tests/test_horizon_v4_lab.py`, `tests/test_horizon_v5_sources.py`, `tests/test_horizon_v5_opt.py`, `tests/test_horizon_v5.py`).
+- Document V4 and V5-Goal audit counts, $2^3$ paired source main effects, and full bull+bear 175-day / 126-day / 49-day / Monday `2026-12-07` historical reconstruction benchmarks in `docs/AUCTION_DIRECTION_SCOPE.md`.
+
 ## 2026-12-07 — Run the frozen V3 model on five transfer targets
 
 - Schedule an independent 20-slot paper batch for 0050, 1216, 2002, 2412 and IX0001 with official TWSE price and index receipts, a 19:50 input cutoff, immutable delivery acknowledgments and separate settlement.
