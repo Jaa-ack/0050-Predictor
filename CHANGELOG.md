@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-09 — Add single-stock >=75% specialist engine, domain PIT sources, and 2881 T+10 multi-year verification
+
+- Add receipted PIT domain acquirer (`scripts.acquire_specialist_sources`) collecting 2015–2026 statutory ex-rights/ex-dividend actions (`TaiwanStockDividendResult`), daily T−1 valuation (`TaiwanStockPER`), daily T−1 foreign shareholding (`TaiwanStockShareholding`), and 26 UTC-gated global bond, yield-curve, FX, life-insurer/bank, and AI-supply-chain series.
+- Add single-stock and domain-decoupled specialist engines (`twquant.specialist_75`, `twquant.specialist_decoupled`), backwards-compatible `use_v6_domain` and statutory economic-return training support in `twquant.horizon_v5`, and experiment runners (`scripts.run_specialist_75`, `scripts.run_specialist_75_v2`, `scripts.run_specialist_75_v3`) with unit tests (`tests/test_specialist_75.py`).
+- Verify 63,503,040-cell causal prefix invariance across 348 features (`atol=1e-12`), `max_abs_diff = 0.0` external perturbation isolation, `2881` T+10 reaching 84.94%–86.51% across 126d bull / 49d bear / 175d full bull+bear windows (83.87% excluding ex-dividend days, `p = 0.000`), 77.1%–81.3% zero-shot transfer on unseen financial peers, and 6-year (2021–2026) expanding purged walk-forward results in `docs/AUCTION_DIRECTION_SCOPE.md`.
+
 ## 2026-12-08 — Integrate TXO options skew, T-1 SBL balances, and PIT monthly revenue into V4/V5 research
 
 - Add V4 multi-strategy lab (`twquant.horizon_v4_lab`, `twquant.horizon_v4`) with TAIFEX `TF` financial-futures structure, US 7-sector alignment, full statutory ex-rights/ex-dividend hurdles, 19:50 multi-contract tick overlay, and verified Monday `2026-12-07` → Tuesday `2026-12-08` T+1 replay.

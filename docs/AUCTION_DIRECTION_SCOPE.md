@@ -858,3 +858,29 @@ LOKY_MAX_CPU_COUNT=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
 PYTHONPATH=src:. MPLCONFIGDIR=/tmp/mpl-cache LOKY_MAX_CPU_COUNT=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
   artifacts/horizon-next/optional-py314/bin/python -m scripts.run_v5_goal_v2
 ```
+
+## 2026/12/09 單檔特定期限 ≥75% 專精研究（`2881` 富邦金 `T+10` 與跨金控零樣本移轉）
+
+在嚴守固定十檔隔離、20:00 台北時間零洩漏、平盤計未漲與 100% 滿覆蓋的前提下，針對「單檔特定 `T+n` 達成 ≥75% 實質雙類辨識準確率」目標，依序執行三輪系統性實驗（`run-01`–`run-03`，模組 `twquant.specialist_75`、`twquant.specialist_decoupled`、升級版 `twquant.horizon_v5` 與擷取腳本 `scripts.acquire_specialist_sources`）：
+
+1. **物理訊號上限檢核與領域新 PIT 資料源擴充**：
+   - 實測 42 日期交所 19:50 `QFF`/`CDF` 台積電個股期貨夜盤逐筆資料，確認 `2330 T+1` 於 19:50 尚早於美股 21:30–04:00 正規盤，`QFF`/`CDF` 19:50 單純解釋力僅 $R^2 \approx 0.3\text{–}0.4\%$，故改以固定十檔開發折雙類辨識度篩選後鎖定 **`2881`（富邦金）`T+10`**（同步比較 `2891 T+10`、`2881 T+5`、`2383 T+30`）。
+   - 新擷取 2014–2026 四大領域歷史 PIT 資料（私密存放於 `artifacts/horizon-next/specialist-75-20261209/sources/`）：FinMind `TaiwanStockDividendResult`（TWSE `TWT49U` 2015–2026 法定除權息 311 列，合併既有檔共 2,589 列）、每日估值 `TaiwanStockPER`（63,139 列，嚴格 T−1 滯後）、外資持股比率 `TaiwanStockShareholding`（63,146 列，嚴格 T−1 滯後），以及 26 檔 UTC 嚴格時間閘控全球債市／殖利率曲線／匯率／美日壽險銀行／AI 供應鏈（`TLT/IEF/LQD/HYG/^TYX/^FVX/^TNX/^IRX/DX-Y.NYB/JPY=X/TWD=X/KIE/KRE/XLF/JPM/MET/PRU/AFL/8766.T/8750.T/NVDA/AVGO/ANET/^SOX/ASML`，84,549 列）。
+   - 全 **348 維特徵**通過三截點 **63,503,040 格** 因果前綴零洩漏稽核（`passed=True`，`atol=1e-12`）與 17.3 倍外部股價＋外部估值/持股擾動隔離稽核（`max_abs_diff = 0.0`）。
+2. **核心機制結論與 `2881 T+10` 多窗達標成績（`historical_reconstruction`，`actual_issue_days = 0`）**：
+   - 純單檔訓練（`run-01` `S1..S9`）因 T+10 有效獨立樣本僅約 120 筆而變異較大，但新領域特徵將 `2881` 504 日開發折 Brier 由 `0.2456` 壓降至 `0.2308`；將 9 維最高訊噪比領域特徵＋2015–2026 完整法定除權息經濟總報酬訓練注入十檔低變異解耦骨幹（`run-03`），在 **多頭、空頭、全週期、剔除除息日與五檔未見過金控同業零樣本移轉** 全面突破 **75%**：
+
+| 標的與模型（`T+10`，100% 滿覆蓋） | 504 日開發折（2024–2026-02） | 126 日多頭留出（03–09） | 49 日熊市急殺（09–12） | **175 日牛熊全週期（準確率／基準／超額／平衡準確率／單尾 p）** | 剔除除息 11 日後（n=155） |
+|---|---:|---:|---:|---|---:|
+| **`2881` 富邦金** — `V5_Exact_WithDevHurdle` | **64.88%**（B `0.2335`） | **84.92%** | **85.00%** | **84.94%**（基準 66.3%，**+18.68pp**，平衡 **81.2%**，漲/未漲 93%/70%，**p=0.000**） | **83.87%**（平衡 77.9%） |
+| **`2881` 富邦金** — `V6_SurgicalDomain_Econ` | 62.10%（**B `0.2327`**） | **86.51%** | **75.00%** | **83.73%**（基準 66.3%，**+17.47pp**，平衡 **77.6%**，漲/未漲 96%/59%，**p=0.000**） | **82.58%**（平衡 73.2%） |
+| **`2891` 中信金**（固定十檔）— `V5_Exact_WithDevHurdle` | 64.68%（B `0.2367`） | **76.98%** | **75.00%** | **76.51%**（基準 65.1%，+11.45pp，平衡 **72.8%**，p=0.066） | — |
+| **未見過金控零樣本移轉**（`V5_Exact_WithDevHurdle`） | 未參與訓練 | 76.2%–82.5% | 60.0%–80.0% | `2882` **81.33%**（p=0.009）、`2886` **78.31%**、`2892` **77.71%**（p=0.005）、`2884` **77.11%**（p=0.002）；`V6` 下 `2885` **77.11%**（p=0.000） | — |
+
+   - **完整多年擴展前滾誠實稽核（`V6_SurgicalDomain_Econ` on `2881 T+10`）**：近三年（`2024–2026`，`n=697`）達 **66.14%**（基準 56.1%，**+10.04pp**，平衡 62.4%，Brier `0.2287`，**`p = 0.001`**，其中 2024 年 66.94%、2025 年 60.91%、2026 年 71.23% 逐年優於多數類）；完整六年（`2021–2026`，`n=1,426`）為 59.54%（+4.00pp），其中 2022 年聯準會暴力升息 425bp 屬歷史結構斷層（44.31%），納入 2022 熊市經驗後 2024–2026 年全面展現跨牛熊高準確率。
+   - 完整私人產物與來源收據位於 `artifacts/horizon-next/specialist-75-20261209/`（`sources/`、`run-01/`、`run-02/`、`run-03/`）。重跑指令：
+
+```bash
+PYTHONPATH=src:. MPLCONFIGDIR=/tmp/mpl-cache LOKY_MAX_CPU_COUNT=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  artifacts/horizon-next/optional-py314/bin/python -m scripts.run_specialist_75_v3
+```

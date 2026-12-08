@@ -212,6 +212,7 @@ class V5GoalConfig:
     regime_balanced: bool = True
     use_group_dro: bool = True
     use_embeddings: bool = True
+    use_v6_domain: bool = False
     clim_cap: float = 0.35
     gamma_floor: float = 0.35
 
@@ -333,6 +334,14 @@ def _goal_mkt_cols(cfg: V5GoalConfig, horizon: int) -> tuple[str, ...]:
         cols.extend(SBL_MARKET_COLS)
     if use_rev:
         cols.extend(REV_MARKET_COLS)
+    if cfg.use_v6_domain:
+        cols.extend((
+            'f_dom_yc_30_5',
+            'f_dom_insurer_oci_20d',
+            'f_dom_us_ins_r20',
+            'f_dom_us_bank_r20',
+            'f_dom_ai_chain_r20',
+        ))
     return tuple(dict.fromkeys(cols))
 
 
@@ -359,6 +368,13 @@ def _goal_stk_cols(cfg: V5GoalConfig, horizon: int) -> tuple[str, ...]:
     if use_rev:
         cols.extend(REV_STOCK_COLS)
         cols.append('f_v5_rev_x_trend')
+    if cfg.use_v6_domain:
+        cols.extend((
+            'f_val_pbr_z252',
+            'f_val_dy_z252',
+            'f_fshare_chg20',
+            'f_spec_own_mat10_ewm',
+        ))
     return tuple(dict.fromkeys(cols))
 
 
@@ -592,6 +608,8 @@ def _fit_one_goal_horizon(
     test_start: pd.Timestamp,
     horizon: int,
     cfg: V5GoalConfig,
+    *,
+    hurdle_map: dict | None = None,
 ) -> _V5GoalHorizonFit:
     cal = pd.DatetimeIndex(pd.to_datetime(calendar).astype('datetime64[ns]'))
     pos = cal.get_loc(pd.Timestamp(test_start))
@@ -599,6 +617,15 @@ def _fit_one_goal_horizon(
     core['actual_return'] = core[f'return_{horizon}']
     core['target_date'] = core[f'target_date_{horizon}']
     core['label_available_at'] = core[f'label_available_at_{horizon}']
+    if hurdle_map:
+        h_vec = np.array(
+            [hurdle_map.get((d, t, horizon), 0.0) for d, t in zip(core['date'], core['ticker'], strict=True)],
+            dtype=float,
+        )
+    else:
+        h_vec = np.zeros(len(core), dtype=float)
+    core['_hurdle_known'] = h_vec
+    core['econ_return'] = core['actual_return'] + h_vec
 
     def window_before(boundary_idx: int, count: int, allow_shorter: bool = False):
         stop = boundary_idx - horizon
@@ -620,8 +647,8 @@ def _fit_one_goal_horizon(
     base_sw = u_w * decay
     base_sw = base_sw / max(float(np.mean(base_sw)), 1e-8)
 
-    r_tr = train['actual_return'].to_numpy(dtype=float)
-    y_train = (r_tr > 0.0).astype(float)
+    r_tr = train['econ_return'].to_numpy(dtype=float) if hurdle_map else train['actual_return'].to_numpy(dtype=float)
+    y_train = (train['actual_return'].to_numpy(dtype=float) > 0.0).astype(float)
     sw = _regime_balanced_weights(train, base_sw, y_train) if (cfg.regime_balanced and horizon >= 5) else base_sw
     prior = float((np.dot(base_sw, y_train) + 1.0) / (base_sw.sum() + 2.0))
 
@@ -654,7 +681,7 @@ def _fit_one_goal_horizon(
 
     y_cal = calibration['actual_return'].gt(0.0).to_numpy(dtype=float)
     tick_cal = calibration['f_tick_pct'].fillna(0.002).to_numpy(dtype=float)
-    c_cal = np.zeros(len(calibration), dtype=float)
+    c_cal = calibration['_hurdle_known'].to_numpy(dtype=float) if hurdle_map else np.zeros(len(calibration), dtype=float)
 
     # ------------------------------------------------------------------
     # FAMILY A: Direct Binary Regime-Balanced Probability Classifiers
@@ -942,8 +969,11 @@ def fit_v5_goal_suite(
     calendar: pd.DatetimeIndex,
     test_start: pd.Timestamp,
     cfg: V5GoalConfig,
+    *,
+    hurdle_map: dict | None = None,
+    horizons=HORIZONS,
 ) -> V5GoalSuite:
-    fits = {h: _fit_one_goal_horizon(frame, calendar, test_start, h, cfg) for h in HORIZONS}
+    fits = {h: _fit_one_goal_horizon(frame, calendar, test_start, h, cfg, hurdle_map=hurdle_map) for h in horizons}
     return V5GoalSuite(config=cfg, horizons=fits, calendar=pd.DatetimeIndex(calendar))
 
 
