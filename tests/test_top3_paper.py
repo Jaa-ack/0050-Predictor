@@ -267,3 +267,35 @@ def test_real_v7_portable_exact_parity_if_ml_installed(tmp_path: Path):
     port_df = predict_portable_v7(load_portable_v7(gz), ev, horizons=(30,))
     diff = float(np.max(np.abs(live_p - port_df['probability_up'].to_numpy(dtype=float))))
     assert diff < 1e-10
+
+
+def test_transfer_settlement_keeps_five_slots_and_v3_deadline():
+    anchor, due = '2026-12-10', '2026-12-11'
+    protocol = {'market_calendar': [anchor, due], 'targets': {anchor: dict.fromkeys(top3.TARGETS, due)}}
+    policy = {'first': anchor, 'pin': 'test-transfer-pin'}
+    rows = {'0050': dict.fromkeys(top3.TARGETS, 0.8), 'IX0001': dict.fromkeys(top3.TARGETS, 0.2)}
+    delivery = {'details': {'transfer_rows': rows, 'transfer_pin': policy['pin']},
+                'thresholds': dict.fromkeys(top3.TARGETS, 0.5),
+                'observed_ns': top3.cutoff_0830_ns(due) - 1}
+    market = {anchor: {'0050': (90, 100), 'IX0001': (200, 210)},
+              due: {'0050': (101, 102), 'IX0001': (210, 220)}}
+    results = top3.transfer_results(protocol, policy, {'v3': {anchor: delivery}}, market,
+                                    datetime(2026, 12, 11, 16, 33, tzinfo=LOCAL))
+    by_strategy = {r['strategy']: r for r in results if r['target'] == '1'}
+    assert (by_strategy['v3']['expected'], by_strategy['v3']['answered'], by_strategy['v3']['known'],
+            by_strategy['v3']['correct']) == (5, 2, 2, 2)
+    assert by_strategy['v1']['state'] == 'missing_report'
+    delivery['observed_ns'] += 1
+    updated = top3.transfer_results(protocol, policy, {'v3': {anchor: delivery}}, market,
+                                    datetime(2026, 12, 11, 16, 33, tzinfo=LOCAL))
+    assert next(r for r in updated if r['target'] == '1' and r['strategy'] == 'v3')['answered'] == 0
+
+
+def test_opening_acceptance_requires_all_three_strategies_and_both_grids():
+    market = [{'strategy': s, 'matured': True, 'expected': 50, 'answered': 50, 'known': 50, 'correct': 30}
+              for s in top3.STRATEGIES]
+    transfers = [dict(row, expected=5, answered=5, known=5, correct=3) for row in market]
+    assert top3.opening_acceptance_complete(market, transfers)
+    transfers[-1]['answered'] = 4
+    assert not top3.opening_acceptance_complete(market, transfers)
+    assert not top3.opening_acceptance_complete(market[:-1], transfers)

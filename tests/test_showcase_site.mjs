@@ -64,7 +64,7 @@ test('the architecture section provides a V1/V2/V3 switcher with focusable expla
   const domIds = [...page.matchAll(/\sid="([^"]+)"/g)].map(([,id])=>id);
   assert.equal(new Set(domIds).size, domIds.length, 'Duplicate DOM id attributes found in site/index.html');
   assert.match(page, /<details class="research-extension">[\s\S]*?86\.40%[\s\S]*?74\.43%|<details class="research-extension">[\s\S]*?86\.40%[\s\S]*?84\.7%/);
-  assert.match(page, /id="legacy-history"/);
+  assert.doesNotMatch(page, /id="legacy-history"/);
 });
 
 test('the public result contract accepts aggregate counts and rejects a ticker or future date', () => {
@@ -108,10 +108,12 @@ test('an unsigned request cannot publish any results', async () => {
 async function sign(rows, now=Date.now(), version=2) {
   const text = JSON.stringify({version,results:rows});
   const timestamp = String(Math.floor(now/1000));
-  const secret = version === 3 ? env.PAPER_STRATEGY_WRITE_KEY : env.PAPER_WRITE_KEY;
+  const secret = version === 2 ? env.PAPER_WRITE_KEY : env.PAPER_STRATEGY_WRITE_KEY;
   const key = await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
   const sig = await crypto.subtle.sign('HMAC',key,signedMessage(timestamp,text));
-  return new Request(version === 3 ? endpoint.replace('/settlements','/strategy-settlements') : endpoint,{method:'POST',headers:{
+  const url = version === 4 ? endpoint.replace('/settlements','/transfer-settlements')
+    : version === 3 ? endpoint.replace('/settlements','/strategy-settlements') : endpoint;
+  return new Request(url,{method:'POST',headers:{
     'X-Paper-Timestamp':timestamp,'X-Paper-Signature':Buffer.from(sig).toString('hex')
   },body:text});
 }
@@ -329,6 +331,9 @@ test('showcase.js renders V1/V2/V3 results, switches architecture panels, and dr
   totals.tBodies = [new FakeEl('tbody')];
   root.append(totals);
   root.append(reg(new FakeEl('tbody', {id:'daily'})));
+  root.append(reg(new FakeEl('p', {id:'transfer-status'})));
+  root.append(reg(new FakeEl('div', {id:'transfer-live', hidden:''})));
+  root.append(reg(new FakeEl('tbody', {id:'transfer-daily'})));
   root.append(reg(new FakeEl('details', {id:'history', hidden:''})));
 
   // Build tabs + real parsed panels & nodes from site/index.html
@@ -423,7 +428,9 @@ test('showcase.js renders V1/V2/V3 results, switches architecture panels, and dr
     Option: class { constructor(text, value) { this.text = text; this.value = value; } },
     ResizeObserver: class { observe() {} },
     requestAnimationFrame: fn => fn(),
-    fetch: async () => ({ok:true, json: async () => payload}),
+    fetch: async path => ({ok:true, json: async () => path === '/api/transfer-results'
+      ? {results:[{...payload.results[1],strategy:'v1',expected:5,correct:3,answered:5,known:5}]}
+      : payload}),
   });
 
   await import(`../site/showcase.js?domtest=${Date.now()}`);
@@ -469,7 +476,9 @@ test('showcase.js renders V1/V2/V3 results, switches architecture panels, and dr
   const v3Slot = t1Card.querySelectorAll('[data-strategy]')[2];
   assert.equal(v3Slot.querySelector('[data-score]').textContent, '31 檔上漲');
   assert.deepEqual(v3Slot.querySelector('[data-status]').children.map(c=>c.textContent),
-    ['2026-12-14 到期','準時 50／50','待到期','08:30 美股＋完整夜盤','較 V1 改判 11 檔']);
+    ['2026-12-14 到期','準時 50／50','待到期','期交所 MIS 夜盤','較 V1 改判 11 檔']);
+  assert.equal(byId.get('transfer-live').hidden, false);
+  assert.equal(byId.get('transfer-daily').children[0].children[2].textContent, '3／5 · 已知 5／5 · 準時 5／5');
 
   // 5. Switching batch selector to 2026-12-10 shows settled V1/V2/V3 scores
   batchSelect.value = '2026-12-10';
@@ -499,4 +508,38 @@ test('showcase.js renders V1/V2/V3 results, switches architecture panels, and dr
   await import('../site/showcase.js?domtest=baseline-only');
   assert.equal(byId.get('track-progress').textContent, '0／126 日');
   assert.equal(totals.tBodies[0].children[0].children[1].textContent, 0);
+});
+
+test('the new transfer results contract keeps its five aggregate slots separate', () => {
+  const transfer = {...row,date:'2026-12-10',target_date:'2026-12-11',strategy:'v2',
+    expected:5,known:5,answered:5,correct:3,predicted_up:2,changed_calls:null,night_input:null};
+  assert.deepEqual(parseBatch({version:4,results:[transfer]},'2026-12-11'),[transfer]);
+  assert.throws(()=>parseBatch({version:3,results:[transfer]},'2026-12-11'));
+  assert.throws(()=>parseBatch({version:4,results:[{...transfer,ticker:'0050'}]},'2026-12-11'));
+  const page = readFileSync(new URL('../site/index.html',import.meta.url), 'utf8');
+  assert.match(page, /id="transfer-live"/);
+});
+
+test('signed transfer aggregates use the new table and remain outside constituent results', async t => {
+  t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-11T09:00:00Z')});
+  const db = new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  for (const name of ['0001_horizon_results','0002_horizon_strategy_results',
+    '0003_horizon_strategy_results_v3','0004_horizon_transfer_results']) {
+    db.exec(readFileSync(new URL(`../site/drizzle/${name}.sql`,import.meta.url),'utf8'));
+  }
+  const config = {...env,DB:{
+    prepare(sql) {
+      const statement = db.prepare(sql);
+      return {bind:(...args)=>()=>statement.run(...args),all:()=>({results:statement.all()})};
+    },
+    batch:runs=>runs.forEach(run=>run()),
+  }};
+  const aggregate = {...row,date:'2026-12-10',target_date:'2026-12-11',strategy:'v3',
+    expected:5,answered:4,known:5,correct:3,state:'incomplete',predicted_up:2,changed_calls:null,night_input:null};
+  const response = await worker.fetch(await sign([aggregate],Date.now(),4),config);
+  assert.equal(response.status,200);
+  const get = path => worker.fetch(new Request('https://example.test'+path),config).then(r=>r.json());
+  assert.deepEqual((await get('/api/transfer-results')).results,[{...aggregate,updated_at:'2026-12-11T09:00:00.000Z'}]);
+  assert.deepEqual((await get('/api/results?strategies=all')).results,[]);
 });

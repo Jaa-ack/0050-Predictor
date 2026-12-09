@@ -60,6 +60,7 @@ MESSAGES = {
     'shared_service_unhealthy': '原Telegram容器的健康狀態異常或無法確認；研究監控不會擅自重啟原服務。',
     'daily_validation_failed': '當日盤中營運驗收未通過，私人逐項結果已保存；晚發、缺口及失敗分母保留。',
     'daily_paper_result': '0050 成分股紙上預測與評分',
+    'top3_opening_acceptance': 'V1／V2／V3 首批開盤驗收',
     'daily_result_pending': '當日紙上試驗的可驗證評分尚未產出。保留缺報或延誤狀態，資料就緒後回報。',
     'maintenance_delayed': '盤中採集與發布條件已通過，但10:30時資料整理、備份或報告尚未全部完成；原整體驗收仍保留為未通過，順序維護會在保護時段之外續跑。',
     'supervision_ready': '下一個宣告交易日的研究排程與Telegram通知通道已完成設定驗證；這不是盤中驗收通過或準確率達標通知。',
@@ -391,12 +392,12 @@ def control(action):
         return False
 
 
-def send_notice(prefix, code, fields, *, opener=urlopen):
+def send_notice(prefix, code, fields, *, opener=urlopen, credential=None):
     """No exception, authenticated URL, account object or provider payload escapes."""
     if code not in MESSAGES:
         return False
     try:
-        path = Path(prefix) / '.secrets/telegram.json'
+        path = Path(credential) if credential is not None else Path(prefix) / '.secrets/telegram.json'
         if path.is_symlink() or path.stat().st_mode & 0o077:
             return False
         config = json.loads(path.read_text())
@@ -405,6 +406,8 @@ def send_notice(prefix, code, fields, *, opener=urlopen):
         text = '[0050研究] ' + MESSAGES[code]
         if code == 'daily_paper_result':
             text += '\n' + daily_result_text(fields)
+        if code == 'top3_opening_acceptance':
+            text += '\n' + fields['report']
         if fields.get('action') in ACTIONS:
             text += '\n已嘗試有限復原：' + fields['action']
         if fields.get('previous') in MESSAGES:

@@ -38,13 +38,13 @@ def settled_results(opening_root, intraday_root, calendar, now):
 def publish(results, key, *, service_token=None, probe=False, version=1):
     http = build_opener(NoRedirect())
     access = {'OAI-Sites-Authorization':f'Bearer {service_token}'} if service_token else {}
-    if version == 3:
+    if version in (3, 4):
         access['User-Agent'] = 'TWQuant-Paper-Publisher/3'
     if probe:
         pending = []
     else:
-        query = '?strategies=all' if version == 3 else ''
-        with http.open(Request(SITE+'/api/results'+query,headers=access),timeout=12) as response:
+        source = {3: '/api/results?strategies=all', 4: '/api/transfer-results'}.get(version, '/api/results')
+        with http.open(Request(SITE+source,headers=access),timeout=12) as response:
             latest = json.load(response)['results']
         known = {(row.get('strategy'),row['date'],row['target']):row for row in latest}
         pending = [row for row in results if any(
@@ -57,7 +57,7 @@ def publish(results, key, *, service_token=None, probe=False, version=1):
         timestamp = str(int(time.time()))
         digest = hmac.new(key.encode(),timestamp.encode()+b'\n'+body,sha256).hexdigest()
         headers = {**access,'Content-Type':'application/json','X-Paper-Timestamp':timestamp,'X-Paper-Signature':digest}
-        endpoint = '/api/strategy-settlements' if version == 3 else '/api/settlements'
+        endpoint = {3: '/api/strategy-settlements', 4: '/api/transfer-settlements'}.get(version, '/api/settlements')
         request = Request(SITE+endpoint,data=body,headers=headers,method='POST')
         with http.open(request,timeout=20) as response:
             if json.load(response).get('accepted') != len(chunk):

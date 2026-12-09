@@ -28,31 +28,35 @@ function validDate(value) {
 }
 
 export function parseBatch(batch, today) {
-  if (![2,3].includes(batch?.version) || Object.keys(batch).length !== 2 ||
+  if (![2,3,4].includes(batch?.version) || Object.keys(batch).length !== 2 ||
       !Array.isArray(batch.results) || batch.results.length > 20) throw new Error('invalid_batch');
-  const paired = batch.version === 3;
+  const transfer = batch.version === 4;
+  const paired = batch.version !== 2;
+  const expected = transfer ? 5 : 50;
   const fields = paired ? STRATEGY_CELLS : CELLS;
   const seen = new Set();
   for (const row of batch.results) {
     const slot = `${row?.strategy ?? 'v1'}|${row?.date}|${row?.target}`;
     if (!row || Object.keys(row).length !== fields.length || !fields.every(k => Object.hasOwn(row,k)) ||
-        !validDate(row.date) || row.date < '2026-12-03' || row.date > today ||
+        !validDate(row.date) || row.date < (transfer ? '2026-12-10' : '2026-12-03') || row.date > today ||
         !validDate(row.target_date) || row.target_date <= row.date || typeof row.matured !== 'boolean' ||
-        !TARGETS.has(row.target) || !STATES.has(row.state) || row.expected !== 50 ||
-        !['correct','answered','known'].every(k => Number.isInteger(row[k]) && row[k] >= 0 && row[k] <= 50) ||
+        !TARGETS.has(row.target) || !STATES.has(row.state) || row.expected !== expected ||
+        !['correct','answered','known'].every(k => Number.isInteger(row[k]) && row[k] >= 0 && row[k] <= expected) ||
         row.correct > Math.min(row.answered,row.known) ||
         (row.matured && row.target_date > today) ||
         (!row.matured && (row.correct !== 0 || row.known !== 0)) ||
         (row.state === 'pending' && row.matured) ||
         (['settled','incomplete'].includes(row.state) && !row.matured) ||
-        (row.state === 'settled' && row.known !== 50) ||
+        (row.state === 'settled' && row.known !== expected) ||
         ((row.state === 'late' || row.state === 'missing_report') && row.answered !== 0) ||
         (paired && (!STRATEGIES.has(row.strategy) ||
           !['predicted_up','changed_calls'].every(k => row[k] === null ||
-              (row.answered === 50 && Number.isInteger(row[k]) && row[k] >= 0 && row[k] <= row.answered)) ||
+              (row.answered > 0 && (transfer || row.answered === expected) &&
+              Number.isInteger(row[k]) && row[k] >= 0 && row[k] <= row.answered)) ||
           (row.night_input !== null && (!Object.hasOwn(NIGHT_INPUTS,row.strategy) || row.target !== '1' ||
             row.answered !== 50 || !NIGHT_INPUTS[row.strategy].has(row.night_input))) ||
-          (row.strategy === 'v1' && row.changed_calls !== null))) || seen.has(slot)) throw new Error('invalid_result');
+          (row.strategy === 'v1' && row.changed_calls !== null))) ||
+        (transfer && (row.changed_calls !== null || row.night_input !== null)) || seen.has(slot)) throw new Error('invalid_result');
     seen.add(slot);
   }
   return batch.results;
@@ -79,10 +83,10 @@ async function bodyText(request) {
   return new TextDecoder('utf-8',{fatal:true}).decode(buffer.subarray(0,used));
 }
 
-async function save(request, env, strategyEndpoint) {
+async function save(request, env, version) {
   const timestamp = request.headers.get('X-Paper-Timestamp');
   const signature = request.headers.get('X-Paper-Signature');
-  const signingKey = strategyEndpoint ? env.PAPER_STRATEGY_WRITE_KEY : env.PAPER_WRITE_KEY;
+  const signingKey = version === 2 ? env.PAPER_WRITE_KEY : env.PAPER_STRATEGY_WRITE_KEY;
   if (!signingKey || !/^\d{10}$/.test(timestamp ?? '') ||
       Math.abs(Date.now()/1000-Number(timestamp)) > 300 || !/^[a-f0-9]{64}$/.test(signature ?? '')) {
     return json({error:'unauthorized'},401);
@@ -95,18 +99,18 @@ async function save(request, env, strategyEndpoint) {
   if (!await crypto.subtle.verify('HMAC',key,bytes,signedMessage(timestamp,text))) {
     return json({error:'unauthorized'},401);
   }
-  let rows, paired;
+  let rows;
+  const paired = version !== 2;
   try {
     const batch = JSON.parse(text);
-    paired = batch.version === 3;
-    if (paired !== strategyEndpoint) throw new Error('unexpected_schema');
+    if (batch.version !== version) throw new Error('unexpected_schema');
     rows = parseBatch(batch,new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'}).format(new Date()));
   } catch {
     return json({error:'invalid_batch'},400);
   }
   try {
     const updated = new Date().toISOString();
-    const table = paired ? 'horizon_strategy_results' : 'horizon_results';
+    const table = version === 4 ? 'horizon_transfer_results' : paired ? 'horizon_strategy_results' : 'horizon_results';
     const fields = paired ? STRATEGY_CELLS : CELLS;
     const identity = paired ? ['strategy','date','target'] : ['date','target'];
     const updates = fields.filter(k=>!identity.includes(k));
@@ -129,9 +133,17 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
-    if (path === '/api/settlements' && request.method === 'POST') return save(request,env,false);
-    if (path === '/api/strategy-settlements' && request.method === 'POST') return save(request,env,true);
+    if (path === '/api/settlements' && request.method === 'POST') return save(request,env,2);
+    if (path === '/api/strategy-settlements' && request.method === 'POST') return save(request,env,3);
+    if (path === '/api/transfer-settlements' && request.method === 'POST') return save(request,env,4);
     if (request.method !== 'GET') return json({error:'method'},405);
+    if (path === '/api/transfer-results') {
+      try {
+        const {results} = await env.DB.prepare(`SELECT ${STRATEGY_CELLS.join(',')},updated_at
+          FROM horizon_transfer_results ORDER BY date,CAST(target AS INTEGER),strategy`).all();
+        return json({results:results.map(row => ({...row,matured:Boolean(row.matured)}))});
+      } catch { return json({error:'storage_unavailable'},503); }
+    }
     if (path === '/api/results') {
       try {
         const all = url.searchParams.get('strategies') === 'all';

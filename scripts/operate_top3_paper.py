@@ -24,12 +24,14 @@ import shutil
 from tempfile import TemporaryDirectory
 import time
 from typing import Any
+from urllib.error import HTTPError
 
 import numpy as np
 import pandas as pd
 import requests
 
-from scripts import opening_delivery, operate_opening_horizons as v1_ops, operate_opening_horizons_v2 as v2_ops
+from scripts import opening_delivery, operate_horizon_transfer_paper as transfer
+from scripts import operate_opening_horizons as v1_ops, operate_opening_horizons_v2 as v2_ops
 from scripts.operate_horizon_weight_paper import collect as collect_actions
 from scripts.prepare_paper_operations import timer
 from scripts.publish_paper_site import publish as publish_site
@@ -64,12 +66,13 @@ from twquant.horizon_weight_paper import cash_yields as compute_cash_yields, mat
 from twquant.opening_compare import _save
 from twquant.opening_gap import _sha
 from twquant.opening_horizons import HORIZONS
-from twquant.universe import TRAINING_TICKERS
+from twquant.universe import DEFAULT_EVALUATION_TICKERS, MARKET_INDEX, TRAINING_TICKERS
 
 
 PREFIX = 'twquant-top3-'
 TOP3_TASK = 'top3_consolidated_v1_2000_v2_v7_2000_v3_0830'
 STRATEGIES = ('v1', 'v2', 'v3')
+TRANSFER_SYMBOLS = DEFAULT_EVALUATION_TICKERS
 
 TAIFEX_OPENAPI_URL = 'https://openapi.taifex.com.tw/v1/DailyMarketReportFut'
 TAIFEX_MIS_URL = 'https://mis.taifex.com.tw/futures/api/getQuoteList'
@@ -523,6 +526,74 @@ def load_protocol(root: Path, reference: Path) -> tuple[str, dict, dict]:
     return pin, protocol, v1_proto
 
 
+def stage_transfers(root: Path, archive: Path, pin: str, protocol: dict, first: str, now: datetime):
+    """Freeze a separate transfer policy against the already deployed models."""
+    dest = root / 'transfer'
+    if dest.exists() or first not in protocol['anchors'] or now >= _snapshot_2000(first):
+        raise ValueError('Transfers must start on an unissued anchor before its cutoff')
+    archived = json.loads((archive / 'protocol.json').read_bytes())
+    if tuple(archived['symbols']) != TRANSFER_SYMBOLS:
+        raise ValueError('Unexpected archived transfer symbols')
+    with TemporaryDirectory(dir=root) as folder:
+        staged = Path(folder) / 'transfer'
+        index = {}
+        for name, expected in archived['index_warmup'].items():
+            source = archive / 'warmup' / name
+            if not re.fullmatch(r'\d{6}\.json', name) or _sha(source) != expected:
+                raise ValueError('Archived index history fingerprint mismatch')
+            relative = f'warmup/{name}'
+            immutable_write(staged / relative, source.read_bytes())
+            index[relative] = expected
+        for source in sorted((archive / 'index').glob('[0-9]' * 8 + '.json')):
+            session = datetime.strptime(source.stem, '%Y%m%d').date()
+            if session.isoformat() < first:
+                transfer.read_index(source, now, day=session)
+                relative = f'index/{source.name}'
+                immutable_write(staged / relative, source.read_bytes())
+                index[relative] = _sha(staged / relative)
+        body = encoded(dict(top3_pin=pin, first=first, symbols=TRANSFER_SYMBOLS, index=index,
+                            frozen_at=now.isoformat()))
+        immutable_write(staged / 'protocol.json', body)
+        staged.rename(dest)
+    return dict(first=first, symbols=TRANSFER_SYMBOLS, index_receipts=len(index), pin=digest(body))
+
+
+def load_transfers(root: Path, pin: str, protocol: dict) -> dict | None:
+    folder = root / 'transfer'
+    path = folder / 'protocol.json'
+    if not path.is_file():
+        return None
+    body = path.read_bytes()
+    policy = json.loads(body)
+    if (policy['top3_pin'] != pin or tuple(policy['symbols']) != TRANSFER_SYMBOLS
+            or policy['first'] not in protocol['anchors']
+            or datetime.fromisoformat(policy['frozen_at']) >= _snapshot_2000(policy['first'])
+            or any(not re.fullmatch(r'(?:warmup/\d{6}|index/\d{8})\.json', name)
+                   or _sha(folder / name) != sha for name, sha in policy['index'].items())):
+        raise ValueError('Transfer policy or its pinned inputs differ')
+    return dict(policy, pin=digest(body))
+
+
+def _index_observations(root: Path, day: str, as_of: datetime) -> dict:
+    folder = root / 'transfer'
+    anchor = date.fromisoformat(day)
+    observations = {}
+    for path in sorted((folder / 'warmup').glob('??????.json')):
+        values, _ = transfer.read_index(path, as_of)
+        observations.update({d: transfer.index_row(d, p, as_of) for d, p in values.items() if d < anchor})
+    for path in sorted((folder / 'index').glob('????????.json')):
+        if path.stem > day.replace('-', ''):
+            continue
+        d = datetime.strptime(path.stem, '%Y%m%d').date()
+        values, stamp = transfer.read_index(path, as_of, day=d)
+        if values:
+            row = transfer.index_row(d, values[d], as_of, receipt=stamp)
+            if d == anchor:
+                row['available_at'] = stamp
+            observations[d] = row
+    return observations
+
+
 def generate_units(
     root: Path,
     reference: Path,
@@ -769,6 +840,8 @@ def _load_prices_and_calendar(
     day: str,
     tickers: list[str],
     cutoff_as_of: datetime,
+    *,
+    include_transfers: bool = False,
 ) -> tuple[pd.DataFrame, pd.DatetimeIndex, dict]:
     session = date.fromisoformat(day)
     market, receipts = bar_receipts(root / 'market', [session])
@@ -776,7 +849,8 @@ def _load_prices_and_calendar(
     if receipt is None or datetime.fromisoformat(receipt['received_at']) > cutoff_as_of:
         raise ValueError(f'Official same-session close for {day} is unavailable at cutoff')
 
-    candidates = sorted(set((*tickers, *TRAINING_TICKERS, '0050')))
+    candidates = sorted(set((*tickers, *TRAINING_TICKERS, '0050',
+                             *(TRANSFER_SYMBOLS if include_transfers else ()))))
     old = pd.read_parquet(
         reference / 'warmup-history.parquet',
         columns=[*PRICE_FIELDS, 'retrieved_at'],
@@ -803,6 +877,15 @@ def _load_prices_and_calendar(
     tail_cal = pd.DatetimeIndex([v for v in protocol['market_calendar'] if str(historical_cal[-1].date()) < v <= day])
     calendar = historical_cal.append(tail_cal)
     closes = {sym: vals[1] for sym, vals in market[session].items() if sym in tickers and is_price(vals[1])}
+    if include_transfers:
+        index = _index_observations(root, day, cutoff_as_of)
+        index_rows = [index[d] for d in calendar.date if d in index]
+        if index_rows:
+            data = pd.concat([data.loc[data['ticker'].ne(MARKET_INDEX)], pd.DataFrame(index_rows)],
+                             ignore_index=True)
+            data['available_at'] = _timestamps(data['available_at'], 'available_at')
+        closes.update({s: market[session][s][1] for s in TRANSFER_SYMBOLS
+                       if s != MARKET_INDEX and s in market[session] and is_price(market[session][s][1])})
     meta = dict(prices_sha256=receipt['sha256'], price_receipt_at=receipt['received_at'], observed_price_rows=len(closes), closes=closes)
     return data, calendar, meta
 
@@ -987,6 +1070,7 @@ def generate_strategy(
     verified: dict,
     *,
     as_of: datetime | None = None,
+    transfer_policy: dict | None = None,
 ) -> tuple[dict[str, dict[str, float]], dict[str, float], dict]:
     """Generate 200 finite probabilities for strategy in {'v1', 'v2', 'v3'} on anchor `day`."""
     if strategy not in STRATEGIES:
@@ -1001,8 +1085,14 @@ def generate_strategy(
         cutoff_as_of = as_of or _snapshot_2000(day)
 
     tickers = list(verified['tickers'])
-    data, calendar, price_meta = _load_prices_and_calendar(root, reference, protocol, day, tickers, cutoff_as_of)
+    data, calendar, price_meta = _load_prices_and_calendar(
+        root, reference, protocol, day, tickers, cutoff_as_of, include_transfers=transfer_policy is not None,
+    )
     closes = price_meta.pop('closes')
+    if transfer_policy is not None:
+        transfer_prices = data.loc[data['date'].eq(pd.Timestamp(day)) & data['ticker'].isin(TRANSFER_SYMBOLS)]
+        eligible = set(transfer_prices['ticker']) & (set(closes) | {MARKET_INDEX})
+        tickers.extend(s for s in TRANSFER_SYMBOLS if s in eligible and s not in tickers)
 
     if strategy == 'v1':
         taifex_df, ev_df, ev_info = _load_taifex_and_mis(root, day, cutoff_as_of, night_subdir='night', use_night_close=False)
@@ -1147,7 +1237,19 @@ def issue_strategy(
                 verified = v2_ops.roster(reference, protocol, anchor_day)
             if verified is None:
                 raise ValueError(f'No verified 50-stock issuer roster for {anchor_day}')
-            rows, thresholds, details = generate_strategy(strategy, root, reference, protocol, anchor_day, verified)
+            policy = load_transfers(root, pin, protocol)
+            if policy is not None and anchor_day < policy['first']:
+                policy = None
+            rows, thresholds, details = generate_strategy(
+                strategy, root, reference, protocol, anchor_day, verified, transfer_policy=policy,
+            )
+            if policy is not None:
+                details['transfer_rows'] = {s: rows[s] for s in TRANSFER_SYMBOLS if s in rows}
+                details['transfer_pin'] = policy['pin']
+                rows = {s: rows[s] for s in verified['tickers']}
+                if any(set(p) != set(TARGETS) or not all(np.isfinite(v) for v in p.values())
+                       for p in details['transfer_rows'].values()):
+                    raise ValueError('Invalid transfer forecast grid')
             sent = opening_delivery.now_ns()
             if sent < armed:
                 raise ValueError('Publication clock moved backwards')
@@ -1204,6 +1306,57 @@ def rehearse_all(root: Path, reference: Path, protocol: dict, day: str, now: dat
 # ---------------------------------------------------------------------------
 # 5. Unified Settlement & Site Publishing (100% 0003-Schema Compatible!)
 # ---------------------------------------------------------------------------
+
+def transfer_results(protocol: dict, policy: dict, batches: dict, market: dict, now: datetime):
+    grid = {d: h for d, h in protocol['targets'].items() if d >= policy['first']}
+    rosters = dict.fromkeys(grid, TRANSFER_SYMBOLS)
+    results = []
+    for strategy in STRATEGIES:
+        view = {}
+        for day, batch in batches.get(strategy, {}).items():
+            fields = batch['details']
+            if day not in grid or fields.get('transfer_pin') != policy['pin']:
+                continue
+            timely = _timely_for(batch, strategy, day, protocol['market_calendar'])
+            view[day] = dict(batch, rows=fields['transfer_rows'],
+                             observed_ns=cutoff_ns(day) + (-1 if timely else 1))
+        due = grid
+        if strategy == 'v3':
+            due = {d: h for d, h in grid.items() if d in view or
+                   (nxt := _next_session(protocol['market_calendar'], d)) is not None and now >= cutoff_0830_dt(nxt)}
+        rows = summaries(due, view, market, now, rosters=rosters, expected_per_anchor=len(TRANSFER_SYMBOLS))
+        for row in rows:
+            batch = view.get(row['date'])
+            predictions = batch['rows'] if batch and row['answered'] else {}
+            row.update(strategy=strategy, changed_calls=None, night_input=None, predicted_up=sum(
+                p[row['target']] >= batch['thresholds'][row['target']] for p in predictions.values()
+            ) if predictions else None)
+        results.extend(rows)
+    return results
+
+
+def transfer_opening_calls(protocol: dict, policy: dict, batches: dict, market: dict):
+    anchor = policy['first']
+    target = protocol['targets'][anchor]['1']
+    primary, secondary = market.get(anchor, {}), market.get(target, {})
+    calls = {}
+    for symbol in TRANSFER_SYMBOLS:
+        close = primary.get(symbol, (None, None))[1]
+        opening = secondary.get(symbol, (None, None))[0]
+        actual = opening > close if is_price(close) and is_price(opening) else None
+        directions = {}
+        for strategy in STRATEGIES:
+            batch = batches[strategy].get(anchor)
+            if not _timely_for(batch, strategy, anchor, protocol['market_calendar']):
+                directions[strategy] = None
+                continue
+            details = batch['details']
+            forecast = details.get('transfer_rows', {}).get(symbol)
+            directions[strategy] = (forecast['1'] >= batch['thresholds']['1']
+                                    if forecast and details.get('transfer_pin') == policy['pin'] else None)
+        calls[symbol] = dict(actual=actual, **directions)
+    return calls
+
 
 def settle_all(root: Path, reference: Path, protocol: dict, pin: str, now: datetime) -> tuple[dict, list[dict]]:
     """Settle V1, V2, and V3 deliveries and produce matched 3-way evaluation & site rows."""
@@ -1303,6 +1456,16 @@ def settle_all(root: Path, reference: Path, protocol: dict, pin: str, now: datet
         v3_vs_v1=v3_vs_v1,
         v3_vs_v2=v3_vs_v2,
     )
+    policy = load_transfers(root, pin, protocol)
+    if policy is not None:
+        for d in dates:
+            path = transfer.index_path(root / 'transfer', d)
+            if path.is_file():
+                values, _ = transfer.read_index(path, now, day=d)
+                if d in values:
+                    market.setdefault(str(d), {})[MARKET_INDEX] = (values[d][0], values[d][3])
+        evaluation['transfer_results'] = transfer_results(protocol, policy, batches, market, now)
+        evaluation['transfer_opening'] = transfer_opening_calls(protocol, policy, batches, market)
     return evaluation, all_rows
 
 
@@ -1333,6 +1496,94 @@ def load_publish_rows(root: Path) -> list[dict]:
     return out
 
 
+def opening_acceptance_complete(constituents: list[dict], transfers: list[dict]) -> bool:
+    return all(
+        len(rows) == len(STRATEGIES) and {row['strategy'] for row in rows} == set(STRATEGIES)
+        and all(row['matured'] and row['answered'] == row['known'] == row['expected'] == expected
+                for row in rows)
+        for rows, expected in ((constituents, 50), (transfers, len(TRANSFER_SYMBOLS)))
+    )
+
+
+def notify_opening(root: Path, protocol: dict, policy: dict, now: datetime, credential: Path):
+    """Send one private receipt for the first transfer anchor's opening settlement."""
+    from scripts.cloud_pilot_watchdog import send_notice
+
+    anchor = policy['first']
+    due = protocol['targets'][anchor]['1']
+    if now.date().isoformat() != due or now.hour < 16:
+        return dict(state='off_calendar')
+    marker = root / 'transfer' / f'opening-notified-{anchor}.json'
+    with locked(root / 'transfer'):
+        if marker.exists():
+            return dict(state='already_notified')
+        results_path = root / 'results.json'
+        evaluation_path = root / 'evaluation.json'
+        with locked(root):
+            results = json.loads(results_path.read_bytes()) if results_path.exists() else {}
+            evaluation = json.loads(evaluation_path.read_bytes()) if evaluation_path.exists() else {}
+        groups = [[row for row in results.get(key, [])
+                   if (row['date'], row['target'], row['target_date']) == (anchor, '1', due)]
+                  for key in ('results', 'transfer_results')]
+        complete = opening_acceptance_complete(*groups)
+        if not complete and (now.hour, now.minute) < (20, 20):
+            return dict(state='waiting_for_settlement')
+        text = [f'{anchor} → {due} 開盤，' + ('完整發報與結算' if complete else '發報或結算未齊'),
+                '比對開盤價與基準日收盤價，平盤計未漲。']
+        for strategy in STRATEGIES:
+            parts = [strategy.upper()]
+            for label, rows, expected in zip(('成分股', '移轉'), groups, (50, len(TRANSFER_SYMBOLS)), strict=True):
+                row = next((r for r in rows if r['strategy'] == strategy), None)
+                if row is None:
+                    parts.append(f'{label}缺紀錄（應評 {expected}）')
+                elif row['known'] == 0:
+                    parts.append(f'{label}準時 {row["answered"]}/{expected}、待行情')
+                else:
+                    rate = 100 * row['correct'] / expected
+                    parts.append(f'{label}命中 {row["correct"]}/{expected}（{rate:.0f}%）、'
+                                 f'準時 {row["answered"]}/{expected}、已知 {row["known"]}/{expected}')
+            text.append(' ｜ '.join(parts))
+        direction = {True: '漲', False: '未漲', None: '缺'}
+        for symbol, calls in evaluation.get('transfer_opening', {}).items():
+            predictions = '／'.join(direction[calls[s]] for s in STRATEGIES)
+            text.append(f'{symbol}  V1／V2／V3 {predictions}，實際 {direction[calls["actual"]]}')
+        if not send_notice(root, 'top3_opening_acceptance', {'report': '\n'.join(text)}, credential=credential):
+            raise ValueError('Opening acceptance notification was not acknowledged')
+        immutable_write(marker, encoded(dict(complete=complete, notified_at=now.isoformat())))
+        return dict(state='notified', complete=complete)
+
+
+def opening_notice_units(root: Path, reference: Path, app: Path, python: Path, credential: Path, due: str):
+    for path in (root, reference, app, python, credential):
+        if not re.fullmatch(r'/[A-Za-z0-9._/-]+', str(path)):
+            raise ValueError('Untrusted opening acceptance service path')
+    name = PREFIX + 'opening-acceptance'
+    return {
+        name + '.timer': timer('Top-3 first opening acceptance', [due],
+                              ('16:50:00', '19:05:00', '20:20:00', '20:35:00')),
+        name + '.service': f'''[Unit]
+Description=0050 Top-3 first opening acceptance
+After=network-online.target time-sync.target
+
+[Service]
+Type=oneshot
+User=twquant-pilot
+UMask=0077
+WorkingDirectory={app}
+Environment=PYTHONPATH={app}:{app}/src
+Environment=PYTHONDONTWRITEBYTECODE=1
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths={root}
+LoadCredential=telegram:{credential}
+ExecStart={python} -m scripts.operate_top3_paper --root {root} --reference {reference} notify-opening
+TimeoutStartSec=45
+''',
+    }
+
+
 # ---------------------------------------------------------------------------
 # 6. CLI Entrypoint
 # ---------------------------------------------------------------------------
@@ -1352,9 +1603,15 @@ def main(argv=None) -> int:
     stg.add_argument('--bundles', type=Path, required=True)
     stg.add_argument('--start', required=True)
 
+    transfers = sub.add_parser('stage-transfers')
+    transfers.add_argument('--archive', type=Path, required=True)
+    transfers.add_argument('--start', required=True)
+
     un = sub.add_parser('units')
     for k in ('app', 'python', 'credential', 'out'):
         un.add_argument('--' + k, type=Path, required=True)
+    un.add_argument('--telegram', type=Path)
+    sub.add_parser('notify-opening')
 
     fc = sub.add_parser('forecast')
     fc.add_argument('--strategy', choices=STRATEGIES, required=True)
@@ -1400,16 +1657,38 @@ def main(argv=None) -> int:
                     token = os.environ.get('PAPER_SITE_SERVICE_TOKEN')
                 pushed = publish_site(rows, key, service_token=token, probe=args.probe, version=3)
                 res = dict(ok=True, strategies=list(STRATEGIES), updated=pushed, rows=len(rows))
+                if not args.probe:
+                    transfers = json.loads((root / 'results.json').read_bytes()).get('transfer_results', [])
+                    if transfers:
+                        try:
+                            res['transfer_updated'] = publish_site(transfers, key, service_token=token, version=4)
+                        except HTTPError as error:
+                            if error.code != 404:
+                                raise
+                            res['transfer_publish'] = 'awaiting_site_version'
         else:
             pin, formal, _ = load_protocol(root, reference)
             act = args.action
-            if act == 'check':
+            if act == 'stage-transfers':
+                res = stage_transfers(root, args.archive, pin, formal, args.start, now)
+            elif act == 'check':
                 res = dict(state='verified', protocol_sha256=pin, cohort_start=formal['cohort_start'], anchors=len(formal['anchors']), last_anchor=formal['anchors'][-1])
+                policy = load_transfers(root, pin, formal)
+                if policy:
+                    res.update(transfer_start=policy['first'], transfer_symbols=policy['symbols'])
             elif act == 'units':
                 files = generate_units(root, reference, args.app, args.python, args.credential, formal)
+                if args.telegram is not None and (policy := load_transfers(root, pin, formal)):
+                    files.update(opening_notice_units(root, reference, args.app, args.python, args.telegram,
+                                                     formal['targets'][policy['first']]['1']))
                 for name, text in files.items():
                     immutable_write(args.out / name, text.encode('utf-8'))
                 res = dict(unit_files=len(files))
+            elif act == 'notify-opening':
+                policy = load_transfers(root, pin, formal)
+                if policy is None:
+                    raise ValueError('Opening acceptance requires a frozen transfer policy')
+                res = notify_opening(root, formal, policy, now, Path(os.environ['CREDENTIALS_DIRECTORY']) / 'telegram')
             elif act == 'collect-night-close':
                 res = collect_night_close(root, formal, now)
             elif act == 'collect-preopen':
@@ -1424,7 +1703,7 @@ def main(argv=None) -> int:
                 if anchor is None or anchor not in formal['targets']:
                     res = dict(state='off_calendar', strategy=st, today=today)
                 else:
-                    _sync_shared_membership_and_bars(root, reference, _due_dates(formal, today), now.date())
+                    _sync_shared_membership_and_bars(root, reference, {date.fromisoformat(anchor)}, now.date())
                     batch = issue_strategy(st, root, reference, formal, pin, anchor)
                     res = dict(
                         strategy=st,
@@ -1432,16 +1711,27 @@ def main(argv=None) -> int:
                         timely=_timely_for(batch, st, anchor, formal['market_calendar']),
                         slots=sum(map(len, batch['rows'].values())),
                         sources=batch['details']['sources'],
+                        transfer_slots=sum(map(len, batch['details'].get('transfer_rows', {}).values())),
                     )
             elif act == 'rehearse':
                 _sync_shared_membership_and_bars(root, reference, {date.fromisoformat(args.day)}, date.fromisoformat(args.day))
                 res = rehearse_all(root, reference, formal, args.day, now)
             else:  # settle
+                policy = load_transfers(root, pin, formal)
+                if policy is not None and today >= policy['first'] and now.hour >= 16:
+                    try:
+                        transfer.acquire_index(transfer.index_path(root / 'transfer', now.date()),
+                                               now.date(), require_session=True)
+                    except (OSError, ValueError, KeyError, requests.RequestException):
+                        pass  # Retry at the next settlement. Keep the index slot unknown meanwhile.
                 with locked(root):
                     _sync_shared_membership_and_bars(root, reference, _due_dates(formal, today), now.date())
                     evaluation, rows = settle_all(root, reference, formal, pin, now)
                     _save(root / 'evaluation.json', evaluation)
-                    _save(root / 'results.json', dict(evidence='paper_delivery', cohort_start=formal['cohort_start'], results=rows))
+                    _save(root / 'results.json', dict(
+                        evidence='paper_delivery', cohort_start=formal['cohort_start'], results=rows,
+                        transfer_results=evaluation.get('transfer_results', []),
+                    ))
                 res = dict(state='settled', rows=len(rows))
     except Exception as error:
         print(json.dumps(dict(ok=False, state='unavailable', reason=type(error).__name__, detail=str(error)[:240])))

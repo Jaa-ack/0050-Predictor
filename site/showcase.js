@@ -3,18 +3,11 @@ const allStrategies = ['v1','v2','v3'];
 const protocolDays = 126;
 const COHORT_START = '2026-12-10';
 const states = {settled:'已結算',pending:'待到期',missing_report:'缺報',late:'遲報',incomplete:'正式行情待齊'};
-const legacyNightInputs = {
-  beta:'夜盤 Beta',
-  opening:'夜盤補值',
-  price_only:'純價量備援',
-  taifex_mis:'期交所 MIS',
-  missing:'夜盤缺件（歷史中位數備援）',
-};
 const top3NightInputs = {
   beta:'19:50 夜盤',
   opening:'19:50 夜盤開盤',
   price_only:'純價量備援',
-  taifex_mis:'08:30 美股＋完整夜盤',
+  taifex_mis:'期交所 MIS 夜盤',
   missing:'08:30 缺夜盤備援',
 };
 const $ = id => document.getElementById(id);
@@ -250,14 +243,13 @@ function showSyncTime(results) {
 }
 
 function slotBadges(current) {
-  const nightMap = current?.date >= COHORT_START ? top3NightInputs : legacyNightInputs;
   const labels = current ? [
     ['meta',`${current.target_date} 到期`],
     ['meta',`準時 ${current.answered}／${current.expected}`],
     [current.state,states[current.state]],
-    ['source',nightMap[current.night_input]],
+    ['source',top3NightInputs[current.night_input]],
     ['change',current.changed_calls == null ? null : `較 V1 改判 ${current.changed_calls} 檔`],
-  ] : [['meta','待發報（V3 於隔日 08:25 入帳）']];
+  ] : [['meta','待發報（V3 於隔日 08:30 前發報）']];
   return labels.filter(([,label])=>label).map(([kind,label])=>{
     const badge = document.createElement('span');
     badge.className = `result-badge badge-${kind}`;
@@ -268,25 +260,12 @@ function slotBadges(current) {
 
 function render(rawResults) {
   const allRows = rawResults.map(item=>({...item,strategy:item.strategy ?? 'v1'}));
-  showSyncTime(allRows);
-
   const activeRows = allRows.filter(item=>item.date >= COHORT_START);
-  const legacyRows = allRows.filter(item=>item.date < COHORT_START);
-
-  // Always preserve archived pre-2026-12-10 rows in collapsed legacy audit table
-  if (legacyRows.length && $('legacy-daily')) {
-    const legDates = [...new Set(legacyRows.map(i=>i.date))].sort();
-    const legMap = new Map(legacyRows.map(i=>[`${i.date}|${i.target}|${i.strategy}`,i]));
-    const legGet = (d,t,s) => legMap.get(`${d}|${t}|${s}`);
-    $('legacy-daily').replaceChildren(...[...legDates].reverse().flatMap(day=>allStrategies
-      .filter(s=>targets.some(h=>legGet(day,h,s)))
-      .map(s=>row([day,`舊 ${s.toUpperCase()}`,...targets.map(h=>score(legGet(day,h,s)))]))));
-    $('legacy-history').hidden = false;
-  }
+  showSyncTime(activeRows);
 
   const dates = [...new Set(activeRows.map(item=>item.date))].sort();
   if (!dates.length) {
-    $('latest-caption').textContent = `Top-3 新梯隊將於 ${COHORT_START} 19:51 啟動首發（V3 於隔日 08:24 入帳）。`;
+    $('latest-caption').textContent = `Top-3 新梯隊將於 ${COHORT_START} 19:51 啟動首發（V3 於隔日 08:30 截止）。`;
     $('track-scope').textContent = `V1／V2／V3 三強新梯隊（${COHORT_START} 起）`;
     $('track-progress').textContent = `0／${protocolDays} 日`;
     return;
@@ -361,4 +340,30 @@ try {
   render((await response.json()).results);
 } catch {
   $('latest-caption').textContent = '目前無法讀取發報紀錄。';
+}
+
+try {
+  const response = await fetch('/api/transfer-results',{cache:'no-store'});
+  if (!response.ok) throw new Error('transfer_results_unavailable');
+  const results = (await response.json()).results;
+  if (results.length) {
+    const dates = [...new Set(results.map(item=>item.date))].sort().reverse();
+    const bySlot = new Map(results.map(item=>[`${item.date}|${item.strategy}|${item.target}`,item]));
+    $('transfer-daily').replaceChildren(...dates.flatMap(day=>allStrategies.map(strategy=>row([
+      day,strategy.toUpperCase(),...targets.map(target=>{
+        const item = bySlot.get(`${day}|${strategy}|${target}`);
+        if (!item) return '—';
+        if (!item.matured && item.predicted_up != null) {
+          return `${item.predicted_up} 檔判漲 · 已答 ${item.answered}／${item.expected}`;
+        }
+        return item.matured
+          ? `${score(item)} · 已知 ${item.known}／${item.expected} · 準時 ${item.answered}／${item.expected}`
+          : states[item.state];
+      }),
+    ]))));
+    $('transfer-status').hidden = true;
+    $('transfer-live').hidden = false;
+  }
+} catch {
+  $('transfer-status').textContent = '目前無法讀取移轉發報紀錄。';
 }
