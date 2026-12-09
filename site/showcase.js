@@ -1,13 +1,21 @@
 const targets = ['1','5','10','30'];
 const allStrategies = ['v1','v2','v3'];
 const protocolDays = 126;
+const COHORT_START = '2026-12-10';
 const states = {settled:'已結算',pending:'待到期',missing_report:'缺報',late:'遲報',incomplete:'正式行情待齊'};
-const nightInputs = {
+const legacyNightInputs = {
   beta:'夜盤 Beta',
   opening:'夜盤補值',
   price_only:'純價量備援',
   taifex_mis:'期交所 MIS',
   missing:'夜盤缺件（歷史中位數備援）',
+};
+const top3NightInputs = {
+  beta:'19:50 夜盤',
+  opening:'19:50 夜盤開盤',
+  price_only:'純價量備援',
+  taifex_mis:'08:30 美股＋完整夜盤',
+  missing:'08:30 缺夜盤備援',
 };
 const $ = id => document.getElementById(id);
 const percent = (n,d) => d ? `${(100*n/d).toFixed(1)}%` : '—';
@@ -242,13 +250,14 @@ function showSyncTime(results) {
 }
 
 function slotBadges(current) {
+  const nightMap = current?.date >= COHORT_START ? top3NightInputs : legacyNightInputs;
   const labels = current ? [
     ['meta',`${current.target_date} 到期`],
     ['meta',`準時 ${current.answered}／${current.expected}`],
     [current.state,states[current.state]],
-    ['source',nightInputs[current.night_input]],
+    ['source',nightMap[current.night_input]],
     ['change',current.changed_calls == null ? null : `較 V1 改判 ${current.changed_calls} 檔`],
-  ] : [['meta','尚無此日批次']];
+  ] : [['meta','待發報（V3 於隔日 08:25 入帳）']];
   return labels.filter(([,label])=>label).map(([kind,label])=>{
     const badge = document.createElement('span');
     badge.className = `result-badge badge-${kind}`;
@@ -257,21 +266,43 @@ function slotBadges(current) {
   });
 }
 
-function render(results) {
-  results = results.map(item=>({...item,strategy:item.strategy ?? 'v1'}));
-  showSyncTime(results);
-  const hasV3 = results.some(item=>item.strategy==='v3');
-  const compare = hasV3 ? allStrategies : ['v1','v2'];
-  $('track-scope').textContent = hasV3 ? 'V1／V2／V3 三方共同到期' : 'V1／V2 共同到期（待 V3 首筆入帳）';
-  const dates = [...new Set(results.map(item=>item.date))].sort();
+function render(rawResults) {
+  const allRows = rawResults.map(item=>({...item,strategy:item.strategy ?? 'v1'}));
+  showSyncTime(allRows);
+
+  const activeRows = allRows.filter(item=>item.date >= COHORT_START);
+  const legacyRows = allRows.filter(item=>item.date < COHORT_START);
+
+  // Always preserve archived pre-2026-12-10 rows in collapsed legacy audit table
+  if (legacyRows.length && $('legacy-daily')) {
+    const legDates = [...new Set(legacyRows.map(i=>i.date))].sort();
+    const legMap = new Map(legacyRows.map(i=>[`${i.date}|${i.target}|${i.strategy}`,i]));
+    const legGet = (d,t,s) => legMap.get(`${d}|${t}|${s}`);
+    $('legacy-daily').replaceChildren(...[...legDates].reverse().flatMap(day=>allStrategies
+      .filter(s=>targets.some(h=>legGet(day,h,s)))
+      .map(s=>row([day,`舊 ${s.toUpperCase()}`,...targets.map(h=>score(legGet(day,h,s)))]))));
+    $('legacy-history').hidden = false;
+  }
+
+  const dates = [...new Set(activeRows.map(item=>item.date))].sort();
   if (!dates.length) {
-    $('latest-caption').textContent = '尚未收到實際發報資料。';
+    $('latest-caption').textContent = `Top-3 新梯隊將於 ${COHORT_START} 19:51 啟動首發（V3 於隔日 08:24 入帳）。`;
+    $('track-scope').textContent = `V1／V2／V3 三強新梯隊（${COHORT_START} 起）`;
+    $('track-progress').textContent = `0／${protocolDays} 日`;
     return;
   }
-  const entries = new Map(results.map(item=>[`${item.date}|${item.target}|${item.strategy}`,item]));
+
+  const hasV3 = activeRows.some(item=>item.strategy==='v3');
+  const compare = hasV3 ? allStrategies : ['v1','v2'];
+  $('track-scope').textContent = hasV3
+    ? `V1／V2／V3 三強共同到期（${COHORT_START} 起）`
+    : `V1／V2 共同到期（待 V3 首筆隔日 08:30 入帳）`;
+
+  const entries = new Map(activeRows.map(item=>[`${item.date}|${item.target}|${item.strategy}`,item]));
   const get = (date,target,strategy) => entries.get(`${date}|${target}|${strategy}`);
+
   function showDate(day) {
-    $('latest-caption').textContent = `${day} · 20:00 盤後批次`;
+    $('latest-caption').textContent = `${day} · V1／V2（20:00 盤後）與 V3（隔日 08:30 盤前）`;
     for (const card of $('latest-results').querySelectorAll('[data-target]')) {
       for (const model of card.querySelectorAll('[data-strategy]')) {
         const current = get(day,card.dataset.target,model.dataset.strategy);
@@ -281,11 +312,13 @@ function render(results) {
       }
     }
   }
-  const selector=$('batch-day');
+
+  const selector = $('batch-day');
   for (const day of [...dates].reverse()) selector.add(new Option(day,day));
   selector.addEventListener('change',()=>showDate(selector.value));
   selector.closest('label').hidden = dates.length < 2;
   showDate(dates.at(-1));
+
   const maturedDays = new Map(targets.map(target=>[target,dates.filter(day=>{
     const settlement = get(day,target,'v1')?.target_date;
     return compare.every(s=>{
@@ -305,13 +338,13 @@ function render(results) {
           }),{correct:0,expected:0,answered:0})
         : {correct:0,expected:0,answered:0},
     ]));
-    const rate=s=>sums[s].expected ? `${percent(sums[s].correct,sums[s].expected)}（${sums[s].correct}／${sums[s].expected}）` : '—';
-    const delta=s=>{
+    const rate = s => sums[s].expected ? `${percent(sums[s].correct,sums[s].expected)}（${sums[s].correct}／${sums[s].expected}）` : '—';
+    const delta = s => {
       if (!matched.length || !compare.includes('v1') || !compare.includes(s)) return '—';
       const diff = sums[s].correct - sums.v1.correct;
       return `${diff>0?'+':''}${diff}`;
     };
-    const cov=s=>sums[s].expected ? percent(sums[s].answered,sums[s].expected) : '—';
+    const cov = s => sums[s].expected ? percent(sums[s].answered,sums[s].expected) : '—';
     const deltaCell = matched.length && compare.includes('v1') && (compare.includes('v2') || compare.includes('v3'))
       ? `${delta('v2')}／${delta('v3')} 格` : '—';
     const covCell = matched.length ? allStrategies.map(cov).join('／') : '—';

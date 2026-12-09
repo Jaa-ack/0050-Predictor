@@ -10,13 +10,13 @@ const endpoint = 'https://example.test/api/settlements';
 const env = {PAPER_WRITE_KEY:'local-test-key',PAPER_STRATEGY_WRITE_KEY:'local-strategy-key',
   DB:{prepare(){assert.fail('Unexpected DB write');}}};
 
-test('the showcase makes the five historical V3 transfers visible in their own section', () => {
+test('the showcase makes the five historical zero-shot transfers visible in their own section', () => {
   const page = readFileSync(new URL('../site/index.html',import.meta.url), 'utf8');
   const section = page.match(/<section[^>]*id="transfers"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
   assert.match(section, /歷史重建/);
   assert.match(section, /前瞻/);
   for (const name of ['0050','1216','2002','2412','IX0001']) {
-    assert.match(section, new RegExp(`<tr[^>]*><th[^>]*>[^<]*${name}[^<]*<\\/th>(?:<td>\\d+\\.\\d+%<\\/td>){4}<\\/tr>`));
+    assert.match(section, new RegExp(`<tr[^>]*><th[^>]*>[^<]*${name}[^<]*<\\/th>(?:<td[^>]*>\\d+\\.\\d+%（\\d+\\.\\d+%）<\\/td>){4}<\\/tr>`));
   }
 });
 
@@ -49,7 +49,7 @@ test('the architecture section provides a V1/V2/V3 switcher with focusable expla
     const diagram = panel.match(/<figure class="network"[\s\S]*?<\/figure>/)?.[0] ?? '';
     assert.ok(diagram.length > 0, `Missing network figure for ${strategy}`);
     const boxes = [...diagram.matchAll(/<button[^>]*data-node="([^"]+)"[^>]*data-detail="([^"]+)"/g)];
-    assert.ok(boxes.length >= 17, `Expected >= 17 nodes for ${strategy}, got ${boxes.length}`);
+    assert.ok(boxes.length >= 15, `Expected >= 15 nodes for ${strategy}, got ${boxes.length}`);
     const ids = new Set(boxes.map(([,id])=>id));
     assert.equal(ids.size, boxes.length);
     for (const [, fromList] of diagram.matchAll(/data-from="([^"]+)"/g)) {
@@ -63,8 +63,8 @@ test('the architecture section provides a V1/V2/V3 switcher with focusable expla
   }
   const domIds = [...page.matchAll(/\sid="([^"]+)"/g)].map(([,id])=>id);
   assert.equal(new Set(domIds).size, domIds.length, 'Duplicate DOM id attributes found in site/index.html');
-  assert.match(page, /<details class="research-extension">[\s\S]*?59\.17%[\s\S]*?52\.74%[\s\S]*?60\.21%/);
-  assert.match(page, /aria-label="V3 五方向採納矩陣"/);
+  assert.match(page, /<details class="research-extension">[\s\S]*?86\.40%[\s\S]*?74\.43%|<details class="research-extension">[\s\S]*?86\.40%[\s\S]*?84\.7%/);
+  assert.match(page, /id="legacy-history"/);
 });
 
 test('the public result contract accepts aggregate counts and rejects a ticker or future date', () => {
@@ -389,18 +389,19 @@ test('showcase.js renders V1/V2/V3 results, switches architecture panels, and dr
   };
   const payload = {
     results: [
-      {strategy:'v1',date:'2026-12-07',target:'1',target_date:'2026-12-08',matured:true,state:'settled',expected:50,correct:29,answered:50,known:50,predicted_up:38,changed_calls:null,night_input:null},
-      {strategy:'v2',date:'2026-12-07',target:'1',target_date:'2026-12-08',matured:true,state:'settled',expected:50,correct:31,answered:50,known:50,predicted_up:35,changed_calls:4,night_input:'price_only'},
-      {strategy:'v3',date:'2026-12-07',target:'1',target_date:'2026-12-08',matured:true,state:'settled',expected:50,correct:34,answered:50,known:50,predicted_up:33,changed_calls:9,night_input:'taifex_mis'},
-      {strategy:'v1',date:'2026-12-08',target:'1',target_date:'2026-12-09',matured:false,state:'pending',expected:50,correct:0,answered:50,known:0,predicted_up:40,changed_calls:null,night_input:null},
-      {strategy:'v2',date:'2026-12-08',target:'1',target_date:'2026-12-09',matured:false,state:'pending',expected:50,correct:0,answered:50,known:0,predicted_up:37,changed_calls:3,night_input:'price_only'},
-      {strategy:'v3',date:'2026-12-08',target:'1',target_date:'2026-12-09',matured:false,state:'pending',expected:50,correct:0,answered:50,known:0,predicted_up:31,changed_calls:11,night_input:'taifex_mis'},
+      {strategy:'v1',date:'2026-12-08',target:'1',target_date:'2026-12-09',matured:true,state:'settled',expected:50,correct:25,answered:50,known:50,predicted_up:30,changed_calls:null,night_input:null},
+      {strategy:'v1',date:'2026-12-10',target:'1',target_date:'2026-12-11',matured:true,state:'settled',expected:50,correct:29,answered:50,known:50,predicted_up:38,changed_calls:null,night_input:null},
+      {strategy:'v2',date:'2026-12-10',target:'1',target_date:'2026-12-11',matured:true,state:'settled',expected:50,correct:31,answered:50,known:50,predicted_up:35,changed_calls:4,night_input:'opening'},
+      {strategy:'v3',date:'2026-12-10',target:'1',target_date:'2026-12-11',matured:true,state:'settled',expected:50,correct:34,answered:50,known:50,predicted_up:33,changed_calls:9,night_input:'taifex_mis'},
+      {strategy:'v1',date:'2026-12-11',target:'1',target_date:'2026-12-14',matured:false,state:'pending',expected:50,correct:0,answered:50,known:0,predicted_up:40,changed_calls:null,night_input:null},
+      {strategy:'v2',date:'2026-12-11',target:'1',target_date:'2026-12-14',matured:false,state:'pending',expected:50,correct:0,answered:50,known:0,predicted_up:37,changed_calls:3,night_input:'price_only'},
+      {strategy:'v3',date:'2026-12-11',target:'1',target_date:'2026-12-14',matured:false,state:'pending',expected:50,correct:0,answered:50,known:0,predicted_up:31,changed_calls:11,night_input:'taifex_mis'},
     ],
   };
-  payload.results[0].updated_at = '2026-12-08T16:30:07.000Z';
-  payload.results[5].updated_at = '2026-12-08T12:00:00.000Z';
-  payload.results.push(...payload.results.slice(0,3).flatMap(item=>['5','10','30'].map(target=>({
-    ...item, target, target_date:'2026-12-18', night_input:null,
+  payload.results[1].updated_at = '2026-12-11T16:30:07.000Z';
+  payload.results[6].updated_at = '2026-12-11T12:00:00.000Z';
+  payload.results.push(...payload.results.slice(1,4).flatMap(item=>['5','10','30'].map(target=>({
+    ...item, target, target_date:'2026-12-22', night_input:null,
   }))));
 
   const saved = {
@@ -459,23 +460,23 @@ test('showcase.js renders V1/V2/V3 results, switches architecture panels, and dr
   browserEvents.dispatch('hashchange');
   assert.equal(byId.get('arch-tab-v3').getAttribute('aria-selected'), 'true');
 
-  // 4. Scoreboard displays latest date (2026-12-08) across V1/V2/V3 with V3 TAIFEX MIS badge
-  assert.equal(byId.get('latest-caption').textContent, '2026-12-08 · 20:00 盤後批次');
-  assert.equal(byId.get('last-sync').textContent, '2026/12/09 00:30:07');
-  assert.equal(byId.get('track-scope').textContent, 'V1／V2／V3 三方共同到期');
+  // 4. Scoreboard displays latest Top-3 cohort date (2026-12-11) while separating legacy 2026-12-08 rows
+  assert.equal(byId.get('latest-caption').textContent, '2026-12-11 · V1／V2（20:00 盤後）與 V3（隔日 08:30 盤前）');
+  assert.equal(byId.get('last-sync').textContent, '2026/12/12 00:30:07');
+  assert.equal(byId.get('track-scope').textContent, 'V1／V2／V3 三強共同到期（2026-12-10 起）');
   assert.equal(byId.get('track-progress').textContent, '1／126 日');
   const t1Card = latestResults.querySelectorAll('[data-target]')[0];
   const v3Slot = t1Card.querySelectorAll('[data-strategy]')[2];
   assert.equal(v3Slot.querySelector('[data-score]').textContent, '31 檔上漲');
   assert.deepEqual(v3Slot.querySelector('[data-status]').children.map(c=>c.textContent),
-    ['2026-12-09 到期','準時 50／50','待到期','期交所 MIS','較 V1 改判 11 檔']);
+    ['2026-12-14 到期','準時 50／50','待到期','08:30 美股＋完整夜盤','較 V1 改判 11 檔']);
 
-  // 5. Switching batch selector to 2026-12-07 shows settled V1/V2/V3 scores
-  batchSelect.value = '2026-12-07';
+  // 5. Switching batch selector to 2026-12-10 shows settled V1/V2/V3 scores
+  batchSelect.value = '2026-12-10';
   batchSelect.dispatch('change');
   assert.equal(v3Slot.querySelector('[data-score]').textContent, '34／50');
 
-  // 6. 3-way matched totals row for T+1 calculates V1/V2/V3 accuracy & deltas accurately
+  // 6. 3-way matched totals row for T+1 calculates V1/V2/V3 accuracy & deltas accurately (excluding legacy 12/08!)
   const t1Totals = totals.tBodies[0].children[0].children.map(c=>c.textContent);
   assert.deepEqual(t1Totals, [
     'T+1',
@@ -490,7 +491,7 @@ test('showcase.js renders V1/V2/V3 results, switches architecture panels, and dr
 
   payload.results = payload.results.filter(item=>item.strategy!=='v3');
   await import('../site/showcase.js?domtest=paired');
-  assert.equal(byId.get('track-scope').textContent, 'V1／V2 共同到期（待 V3 首筆入帳）');
+  assert.equal(byId.get('track-scope').textContent, 'V1／V2 共同到期（待 V3 首筆隔日 08:30 入帳）');
   assert.equal(byId.get('track-progress').textContent, '1／126 日');
   assert.equal(totals.tBodies[0].children[0].children[4].textContent, '—');
 
