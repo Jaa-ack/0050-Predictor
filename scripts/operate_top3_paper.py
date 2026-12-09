@@ -1729,7 +1729,7 @@ def main(argv=None) -> int:
                         pass  # Retry at the next settlement. Keep the index slot unknown meanwhile.
                 with locked(root):
                     _sync_shared_membership_and_bars(root, reference, _due_dates(formal, today), now.date())
-                    evaluation, rows = settle_all(root, reference, formal, pin, now)
+                    evaluation, rows = settle_all(root, reference, formal, pin, datetime.now(LOCAL))
                     _save(root / 'evaluation.json', evaluation)
                     _save(root / 'results.json', dict(
                         evidence='paper_delivery', cohort_start=formal['cohort_start'], results=rows,

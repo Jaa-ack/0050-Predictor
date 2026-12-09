@@ -326,3 +326,20 @@ def test_overlapping_constituent_without_prices_cannot_count_as_a_transfer(tmp_p
     )
     assert set(rows) == {'0050', '1216'}
     assert set(details['transfer_rows']) == {'0050'}
+
+
+def test_settlement_uses_clock_after_official_receipt_capture(tmp_path, monkeypatch):
+    from datetime import timedelta
+
+    start = datetime(2026, 12, 11, 16, 33, tzinfo=LOCAL)
+    clocks = iter([start, start + timedelta(seconds=2)])
+    monkeypatch.setattr(top3, 'datetime', type('TestClock', (), {'now': lambda _: next(clocks)}))
+    monkeypatch.setattr(top3, 'load_protocol', lambda *a: ('pin', {'cohort_start': '2026-12-10'}, {}))
+    monkeypatch.setattr(top3, 'load_transfers', lambda *a: {'first': '2026-12-10'})
+    monkeypatch.setattr(top3, '_due_dates', lambda *a: set())
+    monkeypatch.setattr(top3, '_sync_shared_membership_and_bars', lambda *a: None)
+    monkeypatch.setattr(top3.transfer, 'acquire_index', lambda *a, **kw: True)
+    recorded = []
+    monkeypatch.setattr(top3, 'settle_all', lambda *a: (recorded.append(a[-1]) or {}, []))
+    assert top3.main(['--root', str(tmp_path), '--reference', str(tmp_path), 'settle']) == 0
+    assert recorded == [start + timedelta(seconds=2)]
