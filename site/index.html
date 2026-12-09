@@ -324,11 +324,11 @@
         <dl class="arch-overview">
           <div><dt>資料來源</dt><dd>T+1 05:00 期交所完整夜盤收盤、06:00 美股與美債現金收盤、T 日台股與 T−1 籌碼估值</dd></div>
           <div><dt>核心模型</dt><dd>T+1 08:30 ST__B（完整隔夜）＋ T+5／10／30 潔淨 08:30 V7 金字塔（隔離單夜雜訊）</dd></div>
-          <div><dt>判定門檻</dt><dd>全期限 50%（隔日 T+1 08:24／08:27 盤前發報，08:30 截止）</dd></div>
+          <div><dt>判定門檻</dt><dd>全期限 50%（隔日 T+1 08:23／08:26:30 盤前發報，08:30 截止）</dd></div>
           <div><dt>除息與備援</dt><dd>04:56／05:05／08:16 三重捕捉夜盤，長天期套用 TWT48U 實體除息門檻</dd></div>
         </dl>
         <figure class="network" aria-labelledby="flow-title-v3">
-          <figcaption class="network-head"><h3 id="flow-title-v3">V3 · 08:30 盤前全天候旗艦（T+1 完整隔夜 ST__B ＋ 長天期潔淨 V7）</h3><span>04:56／05:05 捕夜盤收盤 · 08:16 捕美股 · 08:24 盤前發報</span></figcaption>
+          <figcaption class="network-head"><h3 id="flow-title-v3">V3 · 08:30 盤前全天候旗艦（T+1 完整隔夜 ST__B ＋ 長天期潔淨 V7）</h3><span>04:56／05:05 捕夜盤收盤 · 08:15:30／08:19:30 收集海外資料 · 08:23 啟動盤前推論</span></figcaption>
           <p class="network-help">移至或點選節點，查看 V3 如何將決策延後至盤前 08:30 同時兼顧短天期爆發力與長天期多空勝率。</p>
           <div class="network-grid">
             <canvas class="network-wires" aria-hidden="true"></canvas>
@@ -360,7 +360,7 @@
           </div>
           <div class="network-legend"><span>盤前推論資料流</span><span>離線單次凍結</span></div>
           <div class="network-settlement">
-            <button type="button" class="network-node" data-node="v3-deliv" data-from="v3-h1 v3-h5 v3-h10 v3-h30" data-detail="於 T+1 08:24／08:27 寫入統一帳本（strategy='v3'，對應基準日 T），08:35 自動同步展示站。"><strong>08:30 盤前入帳與同步</strong><small>strategy='v3' · 08:35 公開待到期</small></button>
+            <button type="button" class="network-node" data-node="v3-deliv" data-from="v3-h1 v3-h5 v3-h10 v3-h30" data-detail="T+1 於 08:23／08:26:30 觸發，完成後寫入統一帳本（strategy='v3'，對應基準日 T），08:35 自動同步展示站。"><strong>08:30 盤前入帳與同步</strong><small>strategy='v3' · 08:35 公開待到期</small></button>
             <button type="button" class="network-node" data-node="v3-settle" data-from="v3-deliv" data-detail="當日 16:33 證交所正式行情落地後，立即與前晚 V1／V2 同日同池結算 T+1 與各到期期限。"><strong>16:33 盤後共同結算</strong><small>16:42 公開三強同格戰績</small></button>
           </div>
           <div class="network-tooltip" id="network-tooltip-v3" role="tooltip" hidden><strong></strong><p></p></div>

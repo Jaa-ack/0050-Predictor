@@ -299,3 +299,28 @@ def test_opening_acceptance_requires_all_three_strategies_and_both_grids():
     transfers[-1]['answered'] = 4
     assert not top3.opening_acceptance_complete(market, transfers)
     assert not top3.opening_acceptance_complete(market[:-1], transfers)
+
+
+def test_overlapping_constituent_without_prices_cannot_count_as_a_transfer(tmp_path, monkeypatch):
+    day = '2026-12-10'
+    frame = pd.DataFrame([{'date': pd.Timestamp(day), 'ticker': '0050'}])
+    calendar = pd.DatetimeIndex([day])
+    monkeypatch.setattr(top3, '_load_prices_and_calendar',
+                        lambda *a, **kw: (frame, calendar, {'closes': {'0050': 100.0}}))
+    monkeypatch.setattr(top3, '_load_taifex_and_mis', lambda *a, **kw: (None, None, {'state': 'missing'}))
+    monkeypatch.setattr(top3, '_load_lagged_tables', lambda *a: (None,) * 5)
+    monkeypatch.setattr(top3, '_load_macro_raw_map', lambda *a, **kw: {})
+    monkeypatch.setattr(top3, 'build_live_v3_frame', lambda data, *a, **kw: data)
+    monkeypatch.setattr(top3, '_load_cash_map', lambda *a: ({}, {}, None, 'missing'))
+    monkeypatch.setattr(top3, 'predict_portable_v3', lambda model, latest, **kw: pd.DataFrame([
+        {'ticker': ticker, 'horizon': horizon, 'probability_up': 0.4, 'threshold': 0.5}
+        for ticker in latest['ticker'] for horizon in top3.HORIZONS
+    ]))
+    (tmp_path / 'models').mkdir()
+    (tmp_path / 'models' / 'v1_2000_portable.json').write_text('{}')
+    rows, _, details = top3.generate_strategy(
+        'v1', tmp_path, tmp_path, {'market_calendar': [day]}, day,
+        {'tickers': ['1216']}, transfer_policy={'pin': 'transfer'},
+    )
+    assert set(rows) == {'0050', '1216'}
+    assert set(details['transfer_rows']) == {'0050'}

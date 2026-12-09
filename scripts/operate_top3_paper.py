@@ -1089,10 +1089,12 @@ def generate_strategy(
         root, reference, protocol, day, tickers, cutoff_as_of, include_transfers=transfer_policy is not None,
     )
     closes = price_meta.pop('closes')
+    eligible_transfers = []
     if transfer_policy is not None:
         transfer_prices = data.loc[data['date'].eq(pd.Timestamp(day)) & data['ticker'].isin(TRANSFER_SYMBOLS)]
         eligible = set(transfer_prices['ticker']) & (set(closes) | {MARKET_INDEX})
-        tickers.extend(s for s in TRANSFER_SYMBOLS if s in eligible and s not in tickers)
+        eligible_transfers = [s for s in TRANSFER_SYMBOLS if s in eligible]
+        tickers.extend(s for s in eligible_transfers if s not in tickers)
 
     if strategy == 'v1':
         taifex_df, ev_df, ev_info = _load_taifex_and_mis(root, day, cutoff_as_of, night_subdir='night', use_night_close=False)
@@ -1198,6 +1200,9 @@ def generate_strategy(
         cash_slots=cash_slots,
         sources=sources_info,
     )
+    if transfer_policy is not None:
+        details['transfer_rows'] = {symbol: rows_out[symbol] for symbol in eligible_transfers}
+        details['transfer_pin'] = transfer_policy['pin']
     return rows_out, thresholds, details
 
 
@@ -1244,8 +1249,6 @@ def issue_strategy(
                 strategy, root, reference, protocol, anchor_day, verified, transfer_policy=policy,
             )
             if policy is not None:
-                details['transfer_rows'] = {s: rows[s] for s in TRANSFER_SYMBOLS if s in rows}
-                details['transfer_pin'] = policy['pin']
                 rows = {s: rows[s] for s in verified['tickers']}
                 if any(set(p) != set(TARGETS) or not all(np.isfinite(v) for v in p.values())
                        for p in details['transfer_rows'].values()):
