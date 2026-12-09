@@ -642,7 +642,7 @@ TimeoutStartSec={timeout}
         # Pre-open T+1 pipeline for New V3 (08:30)
         ('night-close', '0050 Top-3 V3 05:00 night close capture', 'collect-night-close', next_days, ('04:56:00', '05:05:00'), 45, True, False),
         ('preopen', '0050 Top-3 pre-open US/roster/night collect', 'collect-preopen', sorted(set(anchors) | set(next_days)), ('08:15:30', '08:19:30'), 90, True, False),
-        ('v3-forecast', '0050 Top-3 V3 08:30 pre-open forecast', 'forecast --strategy v3', next_days, ('08:23:00', '08:26:30'), 180, True, False),
+        ('v3-forecast', '0050 Top-3 V3 08:30 pre-open forecast', 'forecast --strategy v3', next_days, ('08:23:00', '08:26:30'), 270, True, False),
         # Evening T pipeline for New V1 & New V2 (20:00)
         ('aux', '0050 Top-3 evening auxiliary feeds collect', 'collect-aux', anchors, ('19:36:00', '19:41:00'), 160, True, False),
         ('evening-night', '0050 Top-3 evening TAIFEX MIS night open capture', 'collect-evening-night', anchors, ('19:46:30', '19:48:30'), 40, True, False),
@@ -1664,7 +1664,7 @@ def main(argv=None) -> int:
                     transfers = json.loads((root / 'results.json').read_bytes()).get('transfer_results', [])
                     if transfers:
                         try:
-                            res['transfer_updated'] = publish_site(transfers, key, service_token=token, version=4)
+                            res['transfer_updated'] = publish_site(transfers, key, version=4)
                         except HTTPError as error:
                             if error.code != 404:
                                 raise

@@ -197,6 +197,8 @@ def test_top3_timeliness_units_and_publish_schema(tmp_path: Path):
         formal,
     )
     assert len(units) == 18  # 9 services + 9 timers
+    assert 'TimeoutStartSec=270\n' in units['twquant-top3-v3-forecast.service']
+    assert 'OnCalendar=2026-12-11 08:23:00 Asia/Taipei' in units['twquant-top3-v3-forecast.timer']
     for name, body in units.items():
         if name.endswith('.service'):
             if 'publish' in name:

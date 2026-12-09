@@ -4,6 +4,7 @@
 
 - Apply the three deployed V1/V2/V3 models to 0050, 1216, 2002, 2412 and IX0001 from the 12/10 anchor. Pin the official index warmup separately, keep the five instruments out of fitting and peer context, and store the transfer calls in the same immutable delivery as the constituent batch.
 - Preserve the showcase layout and architecture tabs, display only the current cohort, and publish the transfer aggregates on the existing Site through an additive D1 migration. Retain earlier records for audit.
+- Allow the V3 service 270 seconds for the larger inference batch while retaining the 08:30 delivery cutoff.
 - Schedule one private first-opening acceptance report for the 12/11 settlement. Include each strategy's constituent and transfer coverage and accuracy, plus the direction checks for all five transfer instruments.
 
 ## 2026-12-09 — Consolidate Top-3 strategies (V1/V2/V3), portable V7/08:30 engine, showcase refresh & VM deployment
