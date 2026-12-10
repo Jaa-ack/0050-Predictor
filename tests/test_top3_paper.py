@@ -343,3 +343,15 @@ def test_settlement_uses_clock_after_official_receipt_capture(tmp_path, monkeypa
     monkeypatch.setattr(top3, 'settle_all', lambda *a: (recorded.append(a[-1]) or {}, []))
     assert top3.main(['--root', str(tmp_path), '--reference', str(tmp_path), 'settle']) == 0
     assert recorded == [start + timedelta(seconds=2)]
+
+
+def test_transfer_history_scores_only_known_answers_and_keeps_missing_calls():
+    from scripts.research_top3_transfers import score_window
+
+    slots = pd.DataFrame({
+        'actual_return': [0.01, 0.0, None, -0.01],
+        'probability_up': [0.5, 0.49, 0.9, None],
+        'threshold': [0.5, 0.5, 0.5, None],
+    })
+    assert score_window(slots) == dict(expected=4, known=3, answered=3, correct=2,
+                                       accuracy=2 / 3, up_recall=1.0, not_up_recall=0.5)

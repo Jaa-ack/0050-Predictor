@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 — Compare the three frozen models on the five transfer targets
+
+- Evaluate the four deployed model bundles on one historical grid for 0050 ETF, 1216, 2002, 2412 and IX0001. Reuse the release's pre-open reconstruction without fitting any models. Verify that the twenty V2 full-window counts reproduce the archived transfer study.
+- Replace the V2-only web table with V1/V2/V3 scores on the same 126 and 175 anchors. Show each horizon's known-outcome denominator and keep the paper-delivery section below.
+
 ## 2026-12-10 — Explain the live Top-3 models on the showcase
 
 - Explain the historical constituent targets, date windows, settled denominators and dividend subset. Remove the stress and bootstrap panel from the showcase and label the available transfer research by strategy.

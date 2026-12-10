@@ -10,13 +10,21 @@ const endpoint = 'https://example.test/api/settlements';
 const env = {PAPER_WRITE_KEY:'local-test-key',PAPER_STRATEGY_WRITE_KEY:'local-strategy-key',
   DB:{prepare(){assert.fail('Unexpected DB write');}}};
 
-test('the showcase makes the five historical zero-shot transfers visible in their own section', () => {
+test('the showcase compares all three strategies and denominators for the five transfer targets', () => {
   const page = readFileSync(new URL('../site/index.html',import.meta.url), 'utf8');
   const section = page.match(/<section[^>]*id="transfers"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
   assert.match(section, /歷史重建/);
   assert.match(section, /前瞻/);
+  const history = section.match(/<table id="transfer-history">([\s\S]*?)<\/table>/)?.[1] ?? '';
+  assert.match(history, /V1 盤後[\s\S]*V2 盤後[\s\S]*V3 盤前/);
+  assert.match(history, /左 126 日／右 175 日/);
   for (const name of ['0050','1216','2002','2412','IX0001']) {
-    assert.match(section, new RegExp(`<tr[^>]*><th[^>]*>[^<]*${name}[^<]*<\\/th>(?:<td[^>]*>\\d+\\.\\d+%（\\d+\\.\\d+%）<\\/td>){4}<\\/tr>`));
+    const group = history.match(new RegExp(`<tbody data-transfer-ticker="${name}">([\\s\\S]*?)</tbody>`))?.[1] ?? '';
+    const rows = [...group.matchAll(/<tr>(.*?)<\/tr>/g)].map(match=>match[1]);
+    assert.equal(rows.length,4);
+    for (const [index, [horizon, known]] of [[1,175],[5,171],[10,166],[30,146]].entries()) {
+      assert.match(rows[index],new RegExp(`T\\+${horizon}</th>(?:<td[^>]*>\\d+\\.\\d+%／\\d+\\.\\d+%</td>){3}<td>126／${known}</td>`));
+    }
   }
 });
 

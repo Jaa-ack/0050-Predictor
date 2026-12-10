@@ -182,6 +182,90 @@ def _http_post_bounded(url: str, payload: dict, max_bytes: int = 1_000_000, time
 # 1. Local Release Exporter (Runs on Dev Machine with lightgbm/catboost)
 # ---------------------------------------------------------------------------
 
+def historical_overnight(calendar, cal_ext, dom_raw):
+    """Rebuild the pre-open inputs used when the deployed short model was frozen."""
+    from scripts.run_v4_backtest_and_monday import _verified_raw
+    from twquant.taifex_history import parse_taifex_history
+
+    A = Path('artifacts')
+    D = A / 'horizon-next/history-acquisition-20261207'
+    all_cal = pd.DatetimeIndex(sorted(set(calendar) | set(cal_ext)))
+    next_s = {left: right for left, right in zip(all_cal[:-1], all_cal[1:], strict=True)}
+    prev_s = {right: left for left, right in next_s.items()}
+
+    fut_archive = A / 'taifex-night-research-20261107/futures_selected_2017_2026.csv'
+    expanded_raw = [_verified_raw(p_f) for p_f in sorted((D / 'taifex-daily').glob('??????-*.csv'))]
+    fut_all = pd.concat([parse_taifex_history(x) for x in [fut_archive.read_bytes(), *expanded_raw]], ignore_index=True)
+    fut_all = fut_all.drop_duplicates(['trade_date', 'expiry', 'contract', 'session'], keep='last')
+    reg_lu = fut_all.loc[fut_all['session'].eq('regular') & fut_all['close'].gt(0) & fut_all['volume'].gt(0)].set_index(['trade_date', 'contract', 'expiry'])['close'].to_dict()
+
+    night_feats: dict[tuple[pd.Timestamp, str], dict[str, tuple[float, float]]] = {}
+    for row in fut_all.loc[fut_all['session'].eq('night') & fut_all['close'].gt(0) & fut_all['open'].gt(0) & fut_all['volume'].gt(0)].itertuples(index=False):
+        anchor_t = prev_s.get(row.trade_date)
+        if anchor_t is None or row.contract not in ('TX', 'TE') or row.expiry < anchor_t.strftime('%Y%m'):
+            continue
+        ref_c = reg_lu.get((anchor_t, row.contract, row.expiry), np.nan)
+        if np.isfinite(ref_c) and ref_c > 0:
+            night_feats.setdefault((anchor_t, row.contract), {})[row.expiry] = (
+                float(row.close / ref_c - 1.0),
+                float(row.close / row.open - 1.0),
+            )
+    ov_rows = []
+    for d in all_cal[:-1]:
+        r: dict[str, Any] = {'date': d}
+        for code in ('TX', 'TE'):
+            lc = code.lower()
+            m = night_feats.get((d, code))
+            if m:
+                gap, drift = m[min(m)]
+                r[f'ov_{lc}_ret'] = float(np.clip(gap, -0.10, 0.10))
+                r[f'ov_{lc}_drift'] = float(np.clip(drift, -0.10, 0.10))
+            else:
+                r[f'ov_{lc}_ret'] = np.nan
+                r[f'ov_{lc}_drift'] = np.nan
+        r['ov_te_minus_tx'] = r['ov_te_ret'] - r['ov_tx_ret']
+        ov_rows.append(r)
+    ov_fut = pd.DataFrame(ov_rows)
+
+    g = dom_raw.copy()
+    g['avail'] = pd.to_datetime(g['available_utc'], utc=True).astype('datetime64[ns, UTC]')
+    cut_0830 = pd.DataFrame([
+        {'date': d, 'cut_utc': (pd.Timestamp(next_s[d]).tz_localize('Asia/Taipei') + pd.Timedelta(hours=8, minutes=30)).tz_convert('UTC')}
+        for d in all_cal[:-1]
+    ]).sort_values('cut_utc')
+    cut_0830['cut_utc'] = pd.to_datetime(cut_0830['cut_utc'], utc=True).astype('datetime64[ns, UTC]')
+    us_ov = pd.DataFrame({'date': all_cal[:-1]}).set_index('date')
+    for sym, col_out in (('^SOX', 'ov_sox_ret'), ('XLF', 'ov_xlf_ret'), ('^VIX', 'ov_vix_chg'), ('TWD=X', 'ov_twd_ret')):
+        s_g = g.loc[g['symbol'].eq(sym), ['avail', 'close']].dropna().sort_values('avail')
+        s_g['val'] = s_g['close'].pct_change(1)
+        m = pd.merge_asof(cut_0830, s_g[['avail', 'val']].dropna(), left_on='cut_utc', right_on='avail', direction='backward', allow_exact_matches=True, tolerance=pd.Timedelta(days=5))
+        us_ov[col_out] = m.set_index('date')['val']
+    ov_all = ov_fut.merge(us_ov.reset_index(), on='date', how='left')
+
+    def apply_overnight(df_in: pd.DataFrame) -> pd.DataFrame:
+        out = df_in.merge(ov_all, on='date', how='left', validate='many_to_one')
+        out['f_evening_tx_open'] = out['ov_tx_ret'].fillna(out.get('f_evening_tx_open', np.nan))
+        out['f_evening_te_open'] = out['ov_te_ret'].fillna(out.get('f_evening_te_open', np.nan))
+        out['f_evening_te_minus_tx'] = out['ov_te_minus_tx'].fillna(out.get('f_evening_te_minus_tx', np.nan))
+        if 'f_prev_tx_night_ret' in out.columns:
+            out['f_prev_tx_night_ret'] = out['ov_tx_drift'].fillna(out['f_prev_tx_night_ret'])
+        if 'f_prev_te_night_ret' in out.columns:
+            out['f_prev_te_night_ret'] = out['ov_te_drift'].fillna(out['f_prev_te_night_ret'])
+        for tgt, src in (
+            ('f_macro_smh_1d', 'ov_sox_ret'),
+            ('f_macro_tsm_1d', 'ov_sox_ret'),
+            ('f_macro_spy_1d', 'ov_xlf_ret'),
+            ('f_macro_xlf_1d', 'ov_xlf_ret'),
+            ('f_macro_vix_1d', 'ov_vix_chg'),
+            ('f_macro_usdtwd_1d', 'ov_twd_ret'),
+        ):
+            if tgt in out.columns:
+                out[tgt] = out[src].clip(-0.20, 0.20).fillna(out[tgt])
+        return out
+
+    return fut_all, apply_overnight
+
+
 def export_release_bundles(
     out_dir: Path,
     *,
@@ -191,13 +275,11 @@ def export_release_bundles(
 ) -> dict:
     """Fit/copy all 4 frozen portable bundles + compact 2.5Y warmup parquets with strict parity checks."""
     from threadpoolctl import threadpool_limits
-    from scripts.run_v4_backtest_and_monday import _verified_raw
     from scripts.run_v7_optimization import _attach_v7_joint, _build_full_panels
     from twquant.horizon_structural_combo import ComboConfig, fit_combo_suite, predict_combo_suite
     from twquant.horizon_v3 import export_portable_v3
     from twquant.horizon_v7 import V7PyramidEnsemble
     from twquant.horizon_v7_portable import export_portable_v7, save_portable_v7
-    from twquant.taifex_history import parse_taifex_history
 
     out_dir.mkdir(parents=True, exist_ok=True)
     warmup_dir = out_dir / 'warmup'
@@ -240,81 +322,9 @@ def export_release_bundles(
         # 3. Build strictly causal T+1 08:30 panel for New V3 T+1 (ST__B)
         A = Path('artifacts')
         D = A / 'horizon-next/history-acquisition-20261207'
-        all_cal = pd.DatetimeIndex(sorted(set(calendar) | set(cal_ext)))
-        next_s = {left: right for left, right in zip(all_cal[:-1], all_cal[1:], strict=True)}
-        prev_s = {right: left for left, right in next_s.items()}
+        fut_all, apply_overnight = historical_overnight(calendar, cal_ext, dom_raw)
 
-        fut_archive = A / 'taifex-night-research-20261107/futures_selected_2017_2026.csv'
-        expanded_raw = [_verified_raw(p_f) for p_f in sorted((D / 'taifex-daily').glob('??????-*.csv'))]
-        fut_all = pd.concat([parse_taifex_history(x) for x in [fut_archive.read_bytes(), *expanded_raw]], ignore_index=True)
-        fut_all = fut_all.drop_duplicates(['trade_date', 'expiry', 'contract', 'session'], keep='last')
-        reg_lu = fut_all.loc[fut_all['session'].eq('regular') & fut_all['close'].gt(0) & fut_all['volume'].gt(0)].set_index(['trade_date', 'contract', 'expiry'])['close'].to_dict()
-
-        night_feats: dict[tuple[pd.Timestamp, str], dict[str, tuple[float, float]]] = {}
-        for row in fut_all.loc[fut_all['session'].eq('night') & fut_all['close'].gt(0) & fut_all['open'].gt(0) & fut_all['volume'].gt(0)].itertuples(index=False):
-            anchor_t = prev_s.get(row.trade_date)
-            if anchor_t is None or row.contract not in ('TX', 'TE') or row.expiry < anchor_t.strftime('%Y%m'):
-                continue
-            ref_c = reg_lu.get((anchor_t, row.contract, row.expiry), np.nan)
-            if np.isfinite(ref_c) and ref_c > 0:
-                night_feats.setdefault((anchor_t, row.contract), {})[row.expiry] = (
-                    float(row.close / ref_c - 1.0),
-                    float(row.close / row.open - 1.0),
-                )
-        ov_rows = []
-        for d in all_cal[:-1]:
-            r: dict[str, Any] = {'date': d}
-            for code in ('TX', 'TE'):
-                lc = code.lower()
-                m = night_feats.get((d, code))
-                if m:
-                    gap, drift = m[min(m)]
-                    r[f'ov_{lc}_ret'] = float(np.clip(gap, -0.10, 0.10))
-                    r[f'ov_{lc}_drift'] = float(np.clip(drift, -0.10, 0.10))
-                else:
-                    r[f'ov_{lc}_ret'] = np.nan
-                    r[f'ov_{lc}_drift'] = np.nan
-            r['ov_te_minus_tx'] = r['ov_te_ret'] - r['ov_tx_ret']
-            ov_rows.append(r)
-        ov_fut = pd.DataFrame(ov_rows)
-
-        g = dom_raw.copy()
-        g['avail'] = pd.to_datetime(g['available_utc'], utc=True).astype('datetime64[ns, UTC]')
-        cut_0830 = pd.DataFrame([
-            {'date': d, 'cut_utc': (pd.Timestamp(next_s[d]).tz_localize('Asia/Taipei') + pd.Timedelta(hours=8, minutes=30)).tz_convert('UTC')}
-            for d in all_cal[:-1]
-        ]).sort_values('cut_utc')
-        cut_0830['cut_utc'] = pd.to_datetime(cut_0830['cut_utc'], utc=True).astype('datetime64[ns, UTC]')
-        us_ov = pd.DataFrame({'date': all_cal[:-1]}).set_index('date')
-        for sym, col_out in (('^SOX', 'ov_sox_ret'), ('XLF', 'ov_xlf_ret'), ('^VIX', 'ov_vix_chg'), ('TWD=X', 'ov_twd_ret')):
-            s_g = g.loc[g['symbol'].eq(sym), ['avail', 'close']].dropna().sort_values('avail')
-            s_g['val'] = s_g['close'].pct_change(1)
-            m = pd.merge_asof(cut_0830, s_g[['avail', 'val']].dropna(), left_on='cut_utc', right_on='avail', direction='backward', allow_exact_matches=True, tolerance=pd.Timedelta(days=5))
-            us_ov[col_out] = m.set_index('date')['val']
-        ov_all = ov_fut.merge(us_ov.reset_index(), on='date', how='left')
-
-        def _shift_0830(df_in: pd.DataFrame) -> pd.DataFrame:
-            out = df_in.merge(ov_all, on='date', how='left', validate='many_to_one')
-            out['f_evening_tx_open'] = out['ov_tx_ret'].fillna(out.get('f_evening_tx_open', np.nan))
-            out['f_evening_te_open'] = out['ov_te_ret'].fillna(out.get('f_evening_te_open', np.nan))
-            out['f_evening_te_minus_tx'] = out['ov_te_minus_tx'].fillna(out.get('f_evening_te_minus_tx', np.nan))
-            if 'f_prev_tx_night_ret' in out.columns:
-                out['f_prev_tx_night_ret'] = out['ov_tx_drift'].fillna(out['f_prev_tx_night_ret'])
-            if 'f_prev_te_night_ret' in out.columns:
-                out['f_prev_te_night_ret'] = out['ov_te_drift'].fillna(out['f_prev_te_night_ret'])
-            for tgt, src in (
-                ('f_macro_smh_1d', 'ov_sox_ret'),
-                ('f_macro_tsm_1d', 'ov_sox_ret'),
-                ('f_macro_spy_1d', 'ov_xlf_ret'),
-                ('f_macro_xlf_1d', 'ov_xlf_ret'),
-                ('f_macro_vix_1d', 'ov_vix_chg'),
-                ('f_macro_usdtwd_1d', 'ov_twd_ret'),
-            ):
-                if tgt in out.columns:
-                    out[tgt] = out[src].clip(-0.20, 0.20).fillna(out[tgt])
-            return out
-
-        f126_0830 = _shift_0830(frame_126)
+        f126_0830 = apply_overnight(frame_126)
         cfg_t1 = ComboConfig(use_futures_struct=True, formulation='student_t_hurdle', use_evening=True)
         suite_t1 = fit_combo_suite(f126_0830, calendar, test_start, cfg_t1)
         v3_t1_doc = export_portable_v3(
@@ -323,7 +333,7 @@ def export_release_bundles(
         )
         v3_t1_path = out_dir / 'v3_t1_0830_portable.json'
         v3_t1_path.write_bytes(encoded(v3_t1_doc))
-        ev_0830 = _shift_0830(ev_sample)
+        ev_0830 = apply_overnight(ev_sample)
         live_t1 = predict_combo_suite(suite_t1, ev_0830, horizons=(1,))
         port_t1 = predict_portable_v3(json.loads(v3_t1_path.read_bytes()), ev_0830)
         port_t1 = port_t1.loc[port_t1['horizon'].eq(1)].reset_index(drop=True)

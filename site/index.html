@@ -134,6 +134,44 @@
         <h2 id="transfers-title">五個移轉標的</h2>
         <p>V1／V2／V3 使用各自的凍結模型，預測元大台灣 50 ETF（0050）、統一（1216）、中鋼（2002）、中華電（2412）及加權股價指數（IX0001）。五個標的各計一格，另行統計於 50 檔成分股之外。</p>
       </header>
+      <div class="table-scroll" role="region" aria-label="五個移轉標的的三策略歷史回測" tabindex="0">
+        <table id="transfer-history">
+          <caption>歷史重建命中率（左 126 日／右 175 日）</caption>
+          <thead><tr><th scope="col">標的</th><th scope="col">期限</th><th scope="col">V1 盤後</th><th scope="col">V2 盤後</th><th scope="col">V3 盤前</th><th scope="col">可評分格數<br>126 日／175 日</th></tr></thead>
+          <tbody data-transfer-ticker="0050">
+            <tr><th rowspan="4" scope="rowgroup">元大台灣 50 ETF（0050）</th><th scope="row">T+1</th><td>55.56%／54.29%</td><td>51.59%／52.00%</td><td class="highlight">84.13%／82.86%</td><td>126／175</td></tr>
+            <tr><th scope="row">T+5</th><td class="highlight">66.67%／60.82%</td><td>59.52%／57.31%</td><td>59.52%／57.31%</td><td>126／171</td></tr>
+            <tr><th scope="row">T+10</th><td>69.05%／57.83%</td><td class="highlight">63.49%／61.45%</td><td class="highlight">63.49%／61.45%</td><td>126／166</td></tr>
+            <tr><th scope="row">T+30</th><td>70.63%／60.96%</td><td class="highlight">76.19%／79.45%</td><td class="highlight">76.19%／79.45%</td><td>126／146</td></tr>
+          </tbody>
+          <tbody data-transfer-ticker="1216">
+            <tr><th rowspan="4" scope="rowgroup">統一（1216）</th><th scope="row">T+1</th><td>55.56%／54.86%</td><td>50.00%／50.86%</td><td class="highlight">56.35%／55.43%</td><td>126／175</td></tr>
+            <tr><th scope="row">T+5</th><td>50.79%／47.37%</td><td class="highlight">57.94%／53.22%</td><td class="highlight">57.94%／53.22%</td><td>126／171</td></tr>
+            <tr><th scope="row">T+10</th><td class="highlight">58.73%／59.04%</td><td>57.94%／51.81%</td><td>56.35%／50.60%</td><td>126／166</td></tr>
+            <tr><th scope="row">T+30</th><td>61.11%／60.96%</td><td class="highlight">65.08%／63.70%</td><td class="highlight">65.87%／63.70%</td><td>126／146</td></tr>
+          </tbody>
+          <tbody data-transfer-ticker="2002">
+            <tr><th rowspan="4" scope="rowgroup">中鋼（2002）</th><th scope="row">T+1</th><td>62.70%／61.14%</td><td>50.79%／49.71%</td><td class="highlight">71.43%／70.29%</td><td>126／175</td></tr>
+            <tr><th scope="row">T+5</th><td class="highlight">46.03%／41.52%</td><td>39.68%／38.01%</td><td>39.68%／38.01%</td><td>126／171</td></tr>
+            <tr><th scope="row">T+10</th><td class="highlight">43.65%／42.77%</td><td>39.68%／37.35%</td><td>39.68%／37.35%</td><td>126／166</td></tr>
+            <tr><th scope="row">T+30</th><td>50.00%／43.84%</td><td>46.03%／49.32%</td><td class="highlight">47.62%／50.68%</td><td>126／146</td></tr>
+          </tbody>
+          <tbody data-transfer-ticker="2412">
+            <tr><th rowspan="4" scope="rowgroup">中華電（2412）</th><th scope="row">T+1</th><td class="highlight">65.87%／65.14%</td><td>64.29%／60.57%</td><td>64.29%／64.00%</td><td>126／175</td></tr>
+            <tr><th scope="row">T+5</th><td>42.86%／38.01%</td><td class="highlight">53.17%／47.95%</td><td class="highlight">53.17%／47.95%</td><td>126／171</td></tr>
+            <tr><th scope="row">T+10</th><td class="highlight">64.29%／69.28%</td><td>60.32%／57.83%</td><td>60.32%／55.42%</td><td>126／166</td></tr>
+            <tr><th scope="row">T+30</th><td>66.67%／71.23%</td><td class="highlight">90.48%／91.78%</td><td class="highlight">90.48%／91.78%</td><td>126／146</td></tr>
+          </tbody>
+          <tbody data-transfer-ticker="IX0001">
+            <tr><th rowspan="4" scope="rowgroup">加權股價指數（IX0001）</th><th scope="row">T+1</th><td>62.70%／58.86%</td><td>66.67%／62.29%</td><td class="highlight">80.16%／79.43%</td><td>126／175</td></tr>
+            <tr><th scope="row">T+5</th><td class="highlight">65.87%／59.65%</td><td>60.32%／57.89%</td><td>60.32%／58.48%</td><td>126／171</td></tr>
+            <tr><th scope="row">T+10</th><td class="highlight">70.63%／59.64%</td><td>70.63%／57.83%</td><td>69.84%／56.63%</td><td>126／166</td></tr>
+            <tr><th scope="row">T+30</th><td>69.84%／60.27%</td><td class="highlight">75.40%／78.77%</td><td class="highlight">75.40%／78.77%</td><td>126／146</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">三策略用同一份正式行情，逐筆比較目標日開盤與基準日原始收盤。每格依序為 2026/03/23–09/21 的 126 日、以及延伸至 12/04 的 175 日命中率。綠字標出該列 175 日的最高值，並列時一併標示。</p>
+      <p class="table-note">三套在兩個窗口都產出全部預測。175 日窗口的 T+5、T+10、T+30 分別有 4、9、29 個基準日尚無開盤答案，因此命中率用已有答案的格數計算。V3 可使用隔日盤前資料。這些分數屬歷史重建，正式發報與結算見下方。</p>
       <p id="transfer-status" aria-live="polite">等待 12/10 首批移轉發報。</p>
       <div id="transfer-live" class="table-scroll" role="region" aria-label="移轉標的前瞻紙上預測與結算" tabindex="0" hidden>
         <table>
@@ -142,20 +180,6 @@
           <tbody id="transfer-daily"></tbody>
         </table>
       </div>
-      <div class="table-scroll" role="region" aria-label="五個移轉標的的歷史回測" tabindex="0">
-        <table>
-          <caption>V2 · 2026/03/23–12/04 · 175 個基準交易日的歷史重建準確率（括號為 126 日留出窗）</caption>
-          <thead><tr><th scope="col">標的</th><th scope="col">T+1</th><th scope="col">T+5</th><th scope="col">T+10</th><th scope="col">T+30</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">元大台灣 50（0050）</th><td>52.00%（51.59%）</td><td>57.31%（59.52%）</td><td>61.45%（63.49%）</td><td class="highlight">79.45%（76.19%）</td></tr>
-            <tr><th scope="row">加權股價指數（IX0001）</th><td>62.29%（66.67%）</td><td>57.89%（60.32%）</td><td>57.83%（70.63%）</td><td class="highlight">78.77%（75.00%）</td></tr>
-            <tr><th scope="row">中華電（2412）</th><td>60.57%（64.29%）</td><td>47.95%（53.17%）</td><td>57.83%（60.32%）</td><td class="highlight">91.78%（90.48%）</td></tr>
-            <tr><th scope="row">統一（1216）</th><td>50.86%（50.00%）</td><td>53.22%（57.94%）</td><td>51.81%（57.94%）</td><td>63.70%（65.08%）</td></tr>
-            <tr><th scope="row">中鋼（2002）</th><td>49.71%（50.79%）</td><td>38.01%（39.68%）</td><td>37.35%（39.68%）</td><td>49.32%（46.03%）</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="table-note">三套凍結模型都可用歷史資料回算五個標的。V2 已留存五標的、四期限的結果，如上表。V1 已有較早結構化研究的部分移轉紀錄；V3 已有 0050 的 T+30 等部分研究結果。V1 與 V3 完整同口徑的五標的成績仍待補算。五個標的均從固定十檔以外做推論，指數以證交所發布的開盤及收盤點數評估。</p>
     </section>
 
     <section id="method" class="method" aria-labelledby="method-title">
