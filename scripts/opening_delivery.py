@@ -39,7 +39,7 @@ def _open(ledger):
     return db
 
 
-def _batch(db, sha, day):
+def _batch(db, sha, day, *, payload_protocol=None):
     row = db.execute('SELECT body, fingerprint FROM batches WHERE protocol=? AND session=?',
                      (sha, day)).fetchone()
     if row is None:
@@ -48,7 +48,8 @@ def _batch(db, sha, day):
     if rule.digest(body) != fingerprint:
         raise ValueError('Batch digest mismatch')
     batch = json.loads(body)
-    if batch['protocol'] != sha or batch['session'] != day or batch['evidence_kind'] != 'private_local_delivery':
+    expected_protocol = sha if payload_protocol is None else payload_protocol
+    if batch['protocol'] != expected_protocol or batch['session'] != day or batch['evidence_kind'] != 'private_local_delivery':
         raise ValueError('Unexpected batch identity')
     return batch, fingerprint
 
@@ -63,11 +64,11 @@ def _receipt(db, sha, day, fingerprint):
     return row[1]
 
 
-def read_day(ledger, sha, day):
+def read_day(ledger, sha, day, *, payload_protocol=None):
     if not ledger.is_file():
         return None
     with closing(sqlite3.connect(ledger.resolve().as_uri() + '?mode=ro', uri=True)) as db:
-        stored = _batch(db, sha, day)
+        stored = _batch(db, sha, day, payload_protocol=payload_protocol)
         if stored is None:
             return None
         batch, fingerprint = stored
@@ -75,10 +76,10 @@ def read_day(ledger, sha, day):
         return dict(batch, observed_ns=observed) if observed is not None else None
 
 
-def _acknowledge(ledger, sha, day):
+def _acknowledge(ledger, sha, day, *, payload_protocol=None):
     # A separate connection must see the complete, committed payload before taking its clock reading.
     with closing(_open(ledger)) as receiver:
-        batch, fingerprint = _batch(receiver, sha, day)
+        batch, fingerprint = _batch(receiver, sha, day, payload_protocol=payload_protocol)
         observed = _receipt(receiver, sha, day, fingerprint)
         if observed is None:
             observed = now_ns()

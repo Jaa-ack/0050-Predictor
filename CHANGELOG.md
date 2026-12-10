@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 — Restore Top-3 delivery acknowledgement and settlement
+
+- Validate the frozen protocol in delivery payloads separately from the strategy-specific ledger key. Keep the first V1 payload without an acknowledgement and report it as missing from timely delivery.
+- Prefer eligible official T86 receipts over overlapping warmup rows and verify the resulting feature series can be indexed by date.
+
 ## 2026-12-10 — Compare the three frozen models on the five transfer targets
 
 - Evaluate the four deployed model bundles on one historical grid for 0050 ETF, 1216, 2002, 2412 and IX0001. Reuse the release's pre-open reconstruction without fitting any models. Verify that the twenty V2 full-window counts reproduce the archived transfer study.

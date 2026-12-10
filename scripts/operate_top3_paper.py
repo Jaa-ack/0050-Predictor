@@ -1246,7 +1246,7 @@ def issue_strategy(
     ledger = root / 'deliveries.sqlite'
     lkey = strategy_ledger_key(pin, strategy)
     with locked(root), closing(opening_delivery._open(ledger)) as inbox:
-        if opening_delivery._batch(inbox, lkey, anchor_day) is None:
+        if opening_delivery._batch(inbox, lkey, anchor_day, payload_protocol=pin) is None:
             verified = v2_ops.roster(root, protocol, anchor_day)
             if verified is None:
                 verified = v2_ops.roster(reference, protocol, anchor_day)
@@ -1284,7 +1284,7 @@ def issue_strategy(
             )
             with inbox:
                 inbox.execute('INSERT OR IGNORE INTO batches VALUES (?,?,?,?)', (lkey, anchor_day, payload, digest(payload)))
-        return opening_delivery._acknowledge(ledger, lkey, anchor_day)
+        return opening_delivery._acknowledge(ledger, lkey, anchor_day, payload_protocol=pin)
 
 
 def rehearse_all(root: Path, reference: Path, protocol: dict, day: str, now: datetime) -> dict:
@@ -1389,10 +1389,12 @@ def settle_all(root: Path, reference: Path, protocol: dict, pin: str, now: datet
         names = verified['tickers'] if verified else []
         rosters[anchor] = names
         for st in STRATEGIES:
-            rec = opening_delivery.read_day(root / 'deliveries.sqlite', strategy_ledger_key(pin, st), anchor)
+            rec = opening_delivery.read_day(root / 'deliveries.sqlite', strategy_ledger_key(pin, st), anchor,
+                                            payload_protocol=pin)
             if (
                 rec
                 and verified
+                and rec['strategy'] == st
                 and rec['roster_sha256'] == verified['receipt_sha256']
                 and set(rec['rows']) == set(names)
                 and rec['maturities'] == protocol['targets'][anchor]

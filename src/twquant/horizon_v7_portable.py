@@ -926,7 +926,10 @@ def build_live_v7_frame(
         if 'party' in id_c.columns and 'net' in id_c.columns:
             piv_inst = id_c.groupby(['date', 'ticker', 'party'])['net'].sum().unstack(fill_value=0.0).reset_index()
         else:
-            piv_inst = id_c.rename(columns=dict(foreign_net='foreign', trust_net='trust', dealer_net='dealer'))
+            # The timed collector appends eligible official receipts after the warmup.
+            piv_inst = id_c.drop_duplicates(['date', 'ticker'], keep='last').rename(
+                columns=dict(foreign_net='foreign', trust_net='trust', dealer_net='dealer'),
+            )
     else:
         piv_inst = pd.DataFrame(columns=['date', 'ticker', 'foreign', 'trust', 'dealer'])
 

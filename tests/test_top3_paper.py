@@ -355,3 +355,44 @@ def test_transfer_history_scores_only_known_answers_and_keeps_missing_calls():
     })
     assert score_window(slots) == dict(expected=4, known=3, answered=3, correct=2,
                                        accuracy=2 / 3, up_recall=1.0, not_up_recall=0.5)
+
+
+def test_top3_named_ledger_acknowledges_frozen_protocol_payload(tmp_path, monkeypatch):
+    from contextlib import closing
+    import sqlite3
+
+    day, due, pin = '2026-12-10', '2026-12-11', 'protocol-test'
+    names = [str(x) for x in range(1000, 1050)]
+    protocol = {'market_calendar': [day, due], 'targets': {day: dict.fromkeys(top3.TARGETS, due)}}
+    monkeypatch.setattr(top3.v2_ops, 'roster', lambda *a: {'tickers': names, 'receipt_sha256': 'roster'})
+    monkeypatch.setattr(top3, 'generate_strategy', lambda *a, **kw: (
+        {name: dict.fromkeys(top3.TARGETS, 0.55) for name in names},
+        dict.fromkeys(top3.TARGETS, 0.5), {},
+    ))
+    clock = top3.cutoff_0830_ns(due) - 60_000_000_000
+    monkeypatch.setattr(top3.opening_delivery, 'now_ns', lambda: clock)
+
+    batch = top3.issue_strategy('v3', tmp_path, tmp_path, protocol, pin, day)
+    assert batch['protocol'] == pin and batch['strategy'] == 'v3'
+    assert batch['observed_ns'] == clock
+    ledger = tmp_path / 'deliveries.sqlite'
+    key = top3.strategy_ledger_key(pin, 'v3')
+    assert top3.opening_delivery.read_day(ledger, key, day, payload_protocol=pin) == batch
+    with closing(sqlite3.connect(ledger)) as db, db:
+        db.execute('DELETE FROM receipts WHERE protocol=? AND session=?', (key, day))
+    assert top3.opening_delivery.read_day(ledger, key, day, payload_protocol=pin) is None
+
+
+def test_v7_allows_live_institutional_receipt_to_replace_warmup():
+    calendar = pd.bdate_range('2026-11-01', periods=20)
+    prices = pd.DataFrame([
+        dict(date=day, ticker=ticker, open=100., high=101., low=99., close=100.,
+             adj_close=100., volume=500_000.)
+        for day in calendar for ticker in TRAINING_TICKERS
+    ])
+    receipts = prices[['date', 'ticker']].assign(foreign_net=100., trust_net=0., dealer_net=0.)
+    overlap = receipts.loc[receipts['date'].eq(calendar[-2])].assign(foreign_net=200.)
+    combined = pd.concat([receipts, overlap], ignore_index=True)
+    expected = build_live_v7_frame(prices, calendar, inst_df=combined.drop_duplicates(['date', 'ticker'], keep='last'))
+    observed = build_live_v7_frame(prices, calendar, inst_df=combined)
+    pd.testing.assert_series_equal(expected['f_inst_foreign_5d'], observed['f_inst_foreign_5d'])
