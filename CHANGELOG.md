@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 — Explain the live Top-3 models on the showcase
+
+- Explain the historical constituent targets, date windows, settled denominators and dividend subset. Remove the stress and bootstrap panel from the showcase and label the available transfer research by strategy.
+- Rewrite the three interactive diagrams with the deployed collection, transformations, models, prediction and settlement paths. Draw the separate V2 T+1 route and withhold V3 T+5/T+10 historical cells pending independently verified figures for the pre-open model.
+
 ## 2026-12-09 — Top-3 transfer forecasts and first-opening acceptance
 
 - Apply the three deployed V1/V2/V3 models to 0050, 1216, 2002, 2412 and IX0001 from the 12/10 anchor. Pin the official index warmup separately, keep the five instruments out of fitting and peer context, and store the transfer calls in the same immutable delivery as the constituent batch.

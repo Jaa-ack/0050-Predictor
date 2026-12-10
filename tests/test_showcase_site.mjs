@@ -63,7 +63,14 @@ test('the architecture section provides a V1/V2/V3 switcher with focusable expla
   }
   const domIds = [...page.matchAll(/\sid="([^"]+)"/g)].map(([,id])=>id);
   assert.equal(new Set(domIds).size, domIds.length, 'Duplicate DOM id attributes found in site/index.html');
-  assert.match(page, /<details class="research-extension">[\s\S]*?86\.40%[\s\S]*?74\.43%|<details class="research-extension">[\s\S]*?86\.40%[\s\S]*?84\.7%/);
+  const research = page.match(/<section[^>]*id="research"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
+  assert.match(research, /50 檔成分股的歷史回測/);
+  assert.match(research, /126 個基準交易日[\s\S]*175 個基準交易日/);
+  assert.match(research, /正式開盤價是否高於[\s\S]*原始收盤價/);
+  assert.match(research, /6,203 格[\s\S]*價格調整為零[\s\S]*77\.14%/);
+  assert.doesNotMatch(research, /壓力測試|區塊自助抽樣/);
+  assert.doesNotMatch(page, /\bV7\b/);
+  assert.match(page, /data-node="v2-h1" data-from="v2-direct"/);
   assert.doesNotMatch(page, /id="legacy-history"/);
 });
 
