@@ -1,17 +1,7 @@
-const targets = ['1','5','10','30'];
-const allStrategies = ['v1','v2','v3'];
-const protocolDays = 126;
-const COHORT_START = '2026-12-10';
-const states = {settled:'已結算',pending:'待到期',missing_report:'缺報',late:'遲報',incomplete:'正式行情待齊'};
-const top3NightInputs = {
-  beta:'19:50 夜盤',
-  opening:'19:50 夜盤開盤',
-  price_only:'純價量備援',
-  taifex_mis:'期交所 MIS 夜盤',
-  missing:'08:30 缺夜盤備援',
-};
 const $ = id => document.getElementById(id);
-const percent = (n,d) => d ? `${(100*n/d).toFixed(1)}%` : '—';
+const states = {settled:'已結算',pending:'待到期',missing_report:'缺報',late:'遲報',incomplete:'部分結果待齊'};
+const transferNames = {'0050':'元大台灣 50 ETF（0050）','1216':'統一（1216）',
+  '2002':'中鋼（2002）','2412':'中華電（2412）','IX0001':'加權股價指數（IX0001）'};
 const taipeiTime = new Intl.DateTimeFormat('zh-TW', {
   timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',
   hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',
@@ -167,203 +157,124 @@ function wireDiagram(diagram) {
   });
   window.addEventListener('scroll',positionTooltip,{passive:true});
   new ResizeObserver(()=>{ draw(); positionTooltip(); }).observe(grid);
-  return {draw,reset};
+  draw();
 }
 
-function wireArchitectureSwitcher() {
-  const tabs = [...document.querySelectorAll('[data-arch-tab]')];
-  const panels = new Map([...document.querySelectorAll('[data-arch-panel]')].map(panel=>[
-    panel.dataset.archPanel,
-    {panel,diagram:wireDiagram(panel.querySelector('figure.network'))},
-  ]));
+const direction = value => value === null ? '—' : value ? '上漲' : '未漲';
 
-  function select(strategy, {focusTab=false, remember=false}={}) {
-    if (!panels.has(strategy)) return;
-    for (const tab of tabs) {
-      const selected = tab.dataset.archTab === strategy;
-      tab.setAttribute('aria-selected',String(selected));
-      tab.tabIndex = selected ? 0 : -1;
-      if (selected && focusTab) tab.focus();
-    }
-    for (const [key,entry] of panels.entries()) {
-      const active = key === strategy;
-      entry.panel.hidden = !active;
-      if (!active) entry.diagram.reset();
-      if (active) requestAnimationFrame(()=>entry.diagram.draw());
-    }
-    const hash = `#method-${strategy}`;
-    if (remember && window.location.hash !== hash) {
-      window.history.replaceState(window.history.state,'',hash);
+export function countDirections(cells) {
+  let up=0, notUp=0, known=0, hits=0;
+  for (const [,prediction,actual] of cells) {
+    if (prediction === true) up++;
+    if (prediction === false) notUp++;
+    if (actual !== null) {
+      known++;
+      if (prediction === actual) hits++;
     }
   }
+  return {up, notUp, known, hits};
+}
 
-  for (const [index,tab] of tabs.entries()) {
-    tab.addEventListener('click',()=>select(tab.dataset.archTab,{remember:true}));
-    tab.addEventListener('keydown',event=>{
-      const next = {
-        ArrowRight:tabs[(index+1)%tabs.length],
-        ArrowLeft:tabs[(index-1+tabs.length)%tabs.length],
-        Home:tabs[0],End:tabs.at(-1),
-      }[event.key];
-      if (!next?.dataset) return;
-      event.preventDefault();
-      select(next.dataset.archTab,{focusTab:true,remember:true});
-    });
+function tableRow([ticker,prediction,actual], scope, matured) {
+  const row = document.createElement('tr');
+  const instrument = document.createElement('th');
+  instrument.scope = 'row';
+  instrument.textContent = scope === 'transfers' ? transferNames[ticker] : ticker;
+  row.append(instrument);
+  const verdict = actual === null ? (matured ? '行情待補' : '待到期')
+    : prediction === null ? '缺答' : prediction === actual ? '命中' : '未命中';
+  for (const label of [direction(prediction),direction(actual),verdict]) {
+    const cell = document.createElement('td');
+    cell.textContent = label;
+    row.append(cell);
   }
-  const fromHash = ()=>window.location.hash.match(/^#method-(v[123])$/)?.[1];
-  const initial = tabs.find(tab=>tab.getAttribute('aria-selected')==='true')?.dataset.archTab ?? tabs[0]?.dataset.archTab;
-  select(fromHash() ?? initial);
-  window.addEventListener('hashchange',()=>select(fromHash()));
+  return row;
 }
 
-wireArchitectureSwitcher();
-
-function row(values) {
-  const node = document.createElement('tr');
-  values.forEach((value,index) => {
-    const cell = document.createElement(index===0?'th':'td');
-    cell.textContent = value;
-    if (index===0) cell.scope = 'row';
-    node.append(cell);
-  });
-  return node;
-}
-
-function score(result) {
-  return result?.matured ? `${result.correct}／${result.expected}` : (states[result?.state] ?? '—');
-}
-
-function showSyncTime(results) {
-  const latest = Math.max(...results.map(item=>Date.parse(item.updated_at)).filter(Number.isFinite));
-  const time = $('last-sync');
-  if (Number.isFinite(latest)) {
-    time.dateTime = new Date(latest).toISOString();
-    time.textContent = taipeiTime.format(latest);
+function scoreLabel(cells, expected, matured, label) {
+  const count = countDirections(cells);
+  if (matured) {
+    if (!count.known) return `${label}等待官方開盤價`;
+    const percentage = 100 * count.hits / expected;
+    return `${label} ${count.hits}／${expected}（${percentage.toFixed(0)}%） · 已知 ${count.known}／${expected}`;
   }
+  return `${label}看漲 ${count.up}、看未漲 ${count.notUp}${count.up+count.notUp===expected ? '' : `、缺答 ${expected-count.up-count.notUp}`}`;
 }
 
-function slotBadges(current) {
-  const labels = current ? [
-    ['meta',`${current.target_date} 到期`],
-    ['meta',`準時 ${current.answered}／${current.expected}`],
-    [current.state,states[current.state]],
-    ['source',top3NightInputs[current.night_input]],
-    ['change',current.changed_calls == null ? null : `較 V1 改判 ${current.changed_calls} 檔`],
-  ] : [['meta','待發報（V3 於隔日 08:30 前發報）']];
-  return labels.filter(([,label])=>label).map(([kind,label])=>{
-    const badge = document.createElement('span');
-    badge.className = `result-badge badge-${kind}`;
-    badge.textContent = label;
-    return badge;
-  });
-}
-
-function render(rawResults) {
-  const allRows = rawResults.map(item=>({...item,strategy:item.strategy ?? 'v1'}));
-  const activeRows = allRows.filter(item=>item.date >= COHORT_START);
-  showSyncTime(activeRows);
-
-  const dates = [...new Set(activeRows.map(item=>item.date))].sort();
-  if (!dates.length) {
-    $('latest-caption').textContent = `Top-3 新梯隊將於 ${COHORT_START} 19:51 啟動首發（V3 於隔日 08:30 截止）。`;
-    $('track-scope').textContent = `V1／V2／V3 三強新梯隊（${COHORT_START} 起）`;
-    $('track-progress').textContent = `0／${protocolDays} 日`;
-    return;
-  }
-
-  const hasV3 = activeRows.some(item=>item.strategy==='v3');
-  const compare = hasV3 ? allStrategies : ['v1','v2'];
-  $('track-scope').textContent = hasV3
-    ? `V1／V2／V3 三強共同到期（${COHORT_START} 起）`
-    : `V1／V2 共同到期（待 V3 首筆隔日 08:30 入帳）`;
-
-  const entries = new Map(activeRows.map(item=>[`${item.date}|${item.target}|${item.strategy}`,item]));
-  const get = (date,target,strategy) => entries.get(`${date}|${target}|${strategy}`);
-
-  function showDate(day) {
-    $('latest-caption').textContent = `${day} · V1／V2（20:00 盤後）與 V3（隔日 08:30 盤前）`;
-    for (const card of $('latest-results').querySelectorAll('[data-target]')) {
-      for (const model of card.querySelectorAll('[data-strategy]')) {
-        const current = get(day,card.dataset.target,model.dataset.strategy);
-        model.querySelector('[data-score]').textContent = current?.predicted_up != null && !current.matured
-          ? `${current.predicted_up} 檔上漲` : score(current);
-        model.querySelector('[data-status]').replaceChildren(...slotBadges(current));
-      }
-    }
-  }
-
+function mount() {
+  wireDiagram(document.querySelector('figure.network'));
   const selector = $('batch-day');
-  for (const day of [...dates].reverse()) selector.add(new Option(day,day));
-  selector.addEventListener('change',()=>showDate(selector.value));
-  selector.closest('label').hidden = dates.length < 2;
-  showDate(dates.at(-1));
+  const cards = $('latest-results').querySelectorAll('[data-target]');
+  let daily = new Map();
+  let preference = null;
 
-  const maturedDays = new Map(targets.map(target=>[target,dates.filter(day=>{
-    const settlement = get(day,target,'v1')?.target_date;
-    return compare.every(s=>{
-      const result = get(day,target,s);
-      return result?.matured && result.target_date === settlement;
-    });
-  })]));
-  const completed = maturedDays.get('1').filter(day=>targets.every(target=>maturedDays.get(target).includes(day))).length;
-  $('track-progress').textContent = `${completed}／${protocolDays} 日`;
-  $('totals').tBodies[0].replaceChildren(...targets.map(target => {
-    const matched = maturedDays.get(target);
-    const sums = Object.fromEntries(allStrategies.map(s=>[
-      s,
-      compare.includes(s)
-        ? matched.map(day=>get(day,target,s)).reduce((sum,r)=>({
-            correct:sum.correct+r.correct,expected:sum.expected+r.expected,answered:sum.answered+r.answered
-          }),{correct:0,expected:0,answered:0})
-        : {correct:0,expected:0,answered:0},
-    ]));
-    const rate = s => sums[s].expected ? `${percent(sums[s].correct,sums[s].expected)}（${sums[s].correct}／${sums[s].expected}）` : '—';
-    const delta = s => {
-      if (!matched.length || !compare.includes('v1') || !compare.includes(s)) return '—';
-      const diff = sums[s].correct - sums.v1.correct;
-      return `${diff>0?'+':''}${diff}`;
-    };
-    const cov = s => sums[s].expected ? percent(sums[s].answered,sums[s].expected) : '—';
-    const deltaCell = matched.length && compare.includes('v1') && (compare.includes('v2') || compare.includes('v3'))
-      ? `${delta('v2')}／${delta('v3')} 格` : '—';
-    const covCell = matched.length ? allStrategies.map(cov).join('／') : '—';
-    return row([`T+${target}`,matched.length,rate('v1'),rate('v2'),rate('v3'),deltaCell,covCell]);
-  }));
-  $('daily').replaceChildren(...[...dates].reverse().flatMap(day=>allStrategies.filter(s=>targets.some(h=>get(day,h,s)))
-    .map(s=>row([day,s.toUpperCase(),...targets.map(h=>score(get(day,h,s)))]))));
-  $('history').hidden = false;
-}
-
-try {
-  const response = await fetch('/api/results?strategies=all',{cache:'no-store'});
-  if (!response.ok) throw new Error('results_unavailable');
-  render((await response.json()).results);
-} catch {
-  $('latest-caption').textContent = '目前無法讀取發報紀錄。';
-}
-
-try {
-  const response = await fetch('/api/transfer-results',{cache:'no-store'});
-  if (!response.ok) throw new Error('transfer_results_unavailable');
-  const results = (await response.json()).results;
-  if (results.length) {
-    const dates = [...new Set(results.map(item=>item.date))].sort().reverse();
-    const bySlot = new Map(results.map(item=>[`${item.date}|${item.strategy}|${item.target}`,item]));
-    $('transfer-daily').replaceChildren(...dates.flatMap(day=>allStrategies.map(strategy=>row([
-      day,strategy.toUpperCase(),...targets.map(target=>{
-        const item = bySlot.get(`${day}|${strategy}|${target}`);
-        if (!item) return '—';
-        if (!item.matured && item.predicted_up != null) {
-          return `${item.predicted_up} 檔判漲 · 已答 ${item.answered}／${item.expected}`;
-        }
-        return item.matured
-          ? `${score(item)} · 已知 ${item.known}／${item.expected} · 準時 ${item.answered}／${item.expected}`
-          : states[item.state];
-      }),
-    ]))));
-    $('transfer-status').hidden = true;
-    $('transfer-live').hidden = false;
+  function show(anchor) {
+    const slots = daily.get(anchor);
+    const receipt = slots?.find(row=>row.issued_at)?.issued_at;
+    $('latest-caption').textContent = receipt
+      ? `${taipeiTime.format(new Date(receipt))} 發報 · 基準日 ${anchor}`
+      : slots ? `基準日 ${anchor} · 缺報` : '目前沒有正式發報紀錄';
+    for (const card of cards) {
+      const slot = slots?.find(row=>row.target === card.dataset.target);
+      const status = card.querySelector('[data-status]');
+      const score = card.querySelector('[data-score]');
+      const constituent = card.querySelector('[data-scope="constituents"]');
+      const transfers = card.querySelector('[data-scope="transfers"]');
+      constituent.closest('details').hidden = !slot?.constituents.length;
+      transfers.closest('details').hidden = !slot;
+      if (!slot) {
+        status.textContent = '等待發報紀錄';
+        score.textContent = '';
+        constituent.replaceChildren();
+        transfers.replaceChildren();
+        continue;
+      }
+      status.textContent = `${slot.target_date} 開盤 · ${states[slot.state]}`;
+      score.textContent = [
+        scoreLabel(slot.constituents,50,slot.matured,'成分股'),
+        scoreLabel(slot.transfers,5,slot.matured,'移轉標的'),
+      ].join('｜');
+      constituent.replaceChildren(...slot.constituents.map(cell=>tableRow(cell,'constituents',slot.matured)));
+      transfers.replaceChildren(...slot.transfers.map(cell=>tableRow(cell,'transfers',slot.matured)));
+    }
   }
-} catch {
-  $('transfer-status').textContent = '目前無法讀取移轉發報紀錄。';
+
+  selector.addEventListener('change',()=>{
+    preference = selector.value;
+    show(preference);
+  });
+
+  async function refresh() {
+    try {
+      const response = await fetch('/api/preopen-results',{cache:'no-store'});
+      if (!response.ok) throw new Error('results_unavailable');
+      const {results} = await response.json();
+      daily = new Map();
+      for (const slot of results) {
+        if (!daily.has(slot.date)) daily.set(slot.date,[]);
+        daily.get(slot.date).push(slot);
+      }
+      const dates = [...daily.keys()].sort().reverse();
+      selector.replaceChildren(...dates.map(anchor=>{
+        const opening = daily.get(anchor).find(row=>row.target === '1')?.target_date;
+        return new Option(`${opening ?? anchor} · 基準日 ${anchor}`,anchor);
+      }));
+      const selected = daily.has(preference) ? preference : dates[0];
+      if (selected) selector.value = selected;
+      selector.closest('label').hidden = !dates.length;
+      const synced = Math.max(...results.map(row=>Date.parse(row.updated_at)).filter(Number.isFinite));
+      if (Number.isFinite(synced)) {
+        $('last-sync').dateTime = new Date(synced).toISOString();
+        $('last-sync').textContent = taipeiTime.format(synced);
+      }
+      show(selected);
+    } catch {
+      $('latest-caption').textContent = '目前無法更新發報紀錄';
+    }
+  }
+
+  refresh();
+  setInterval(refresh,60_000);
 }
+
+if (typeof document !== 'undefined') mount();

@@ -38,7 +38,7 @@ def settled_results(opening_root, intraday_root, calendar, now):
 def publish(results, key, *, service_token=None, probe=False, version=1):
     http = build_opener(NoRedirect())
     access = {'OAI-Sites-Authorization':f'Bearer {service_token}'} if service_token else {}
-    if version in (3, 4):
+    if version in (3, 4, 5):
         access['User-Agent'] = 'TWQuant-Paper-Publisher/3'
     if probe:
         pending = []
@@ -49,15 +49,17 @@ def publish(results, key, *, service_token=None, probe=False, version=1):
         known = {(row.get('strategy'),row['date'],row['target']):row for row in latest}
         pending = [row for row in results if any(
             known.get((row.get('strategy'),row['date'],row['target']),{}).get(k) != value for k,value in row.items())]
-    for start in range(0,len(pending) or 1,20):
+    batch_size = 4 if version == 5 else 20
+    for start in range(0,len(pending) or 1,batch_size):
         if not pending and not probe:
             break
-        chunk = pending[start:start+20]
+        chunk = pending[start:start+batch_size]
         body = json.dumps(dict(version=version,results=chunk),separators=(',',':')).encode()
         timestamp = str(int(time.time()))
         digest = hmac.new(key.encode(),timestamp.encode()+b'\n'+body,sha256).hexdigest()
         headers = {**access,'Content-Type':'application/json','X-Paper-Timestamp':timestamp,'X-Paper-Signature':digest}
-        endpoint = {3: '/api/strategy-settlements', 4: '/api/transfer-settlements'}.get(version, '/api/settlements')
+        endpoint = {3: '/api/strategy-settlements', 4: '/api/transfer-settlements',
+                    5: '/api/preopen-settlements'}.get(version, '/api/settlements')
         request = Request(SITE+endpoint,data=body,headers=headers,method='POST')
         with http.open(request,timeout=20) as response:
             if json.load(response).get('accepted') != len(chunk):

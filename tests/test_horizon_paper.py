@@ -68,9 +68,13 @@ def test_current_local_web_serves_four_horizons_and_rejects_replay_as_paper(tmp_
     client = TestClient(create_horizon_app(tmp_path,site))
     page = client.get('/')
     assert page.status_code == 200
-    assert all(token in page.text for token in ('20:00','T+1','T+5','T+10','T+30'))
+    assert all(token in page.text for token in ('08:30','T+1','T+5','T+10','T+30'))
     assert not any(token in page.text for token in ('08:59','10:00','另開私人日報'))
     assert client.get('/api/results').json() == {'results':[]}
+    assert client.get('/api/preopen-results').json() == {'results':[]}
+    (tmp_path/'preopen-public-results.json').write_text(json.dumps(
+        dict(evidence='historical_reconstruction', results=[])))
+    assert client.get('/api/preopen-results').status_code == 503
     result = tmp_path/'results.json'
     result.write_text(json.dumps(dict(evidence='historical_reconstruction',results=[])))
     assert client.get('/api/results').status_code == 503

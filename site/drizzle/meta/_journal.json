@@ -36,6 +36,13 @@
       "when": 1796860800000,
       "tag": "0004_horizon_transfer_results",
       "breakpoints": false
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796947200000,
+      "tag": "0005_preopen_results",
+      "breakpoints": false
     }
   ]
 }

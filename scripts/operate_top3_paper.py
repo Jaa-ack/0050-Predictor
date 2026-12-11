@@ -518,7 +518,7 @@ def stage(
     )
 
 
-def load_protocol(root: Path, reference: Path) -> tuple[str, dict, dict]:
+def load_protocol(root: Path, reference: Path, *, model_names=None) -> tuple[str, dict, dict]:
     proto_path = root / 'protocol.json'
     pin = _sha(proto_path)
     protocol = json.loads(proto_path.read_bytes())
@@ -529,7 +529,8 @@ def load_protocol(root: Path, reference: Path) -> tuple[str, dict, dict]:
         or protocol.get('targets') != schedules(protocol['market_calendar'], protocol['anchors'])
     ):
         raise ValueError('Top-3 protocol or warmup fingerprint mismatch')
-    for name, expected_sha in protocol['model_sha256'].items():
+    for name in protocol['model_sha256'] if model_names is None else model_names:
+        expected_sha = protocol['model_sha256'][name]
         if _sha(root / 'models' / name) != expected_sha:
             raise ValueError(f'Model SHA-256 mismatch for {name}')
     v1_proto = v1_ops.load_protocol(reference, protocol['reference_pin'])

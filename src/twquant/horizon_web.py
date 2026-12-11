@@ -12,6 +12,9 @@ TASK_STRATEGY = {
     '2000_future_open_above_anchor_close_v3': 'v3',
 }
 
+PREOPEN_FIELDS = frozenset(('date', 'target', 'target_date', 'matured', 'state', 'issued_at',
+                           'constituents', 'transfers'))
+
 
 def _strategy_label(directory: Path, snapshot: dict) -> str:
     explicit = snapshot.get('strategy')
@@ -57,6 +60,26 @@ def create_horizon_app(root: Path, site: Path, extra_roots: tuple[Path, ...] | l
     @app.get('/showcase.js')
     def javascript():
         return FileResponse(site / 'showcase.js')
+
+    @app.get('/api/preopen-results')
+    def preopen_results():
+        path = roots[0] / 'preopen-public-results.json'
+        try:
+            snapshot = json.loads(path.read_bytes())
+            if snapshot.get('evidence') != 'paper_delivery' or not isinstance(snapshot.get('results'), list):
+                raise ValueError('Invalid evidence')
+            for row in snapshot['results']:
+                if set(row) != PREOPEN_FIELDS or any(
+                    not isinstance(cell, list) or len(cell) != 3 or not isinstance(cell[0], str)
+                    or not all(value is None or isinstance(value, bool) for value in cell[1:])
+                    for scope in ('constituents', 'transfers') for cell in row[scope]
+                ):
+                    raise ValueError('Invalid direction data')
+        except FileNotFoundError:
+            return {'results': []}
+        except (OSError, ValueError, TypeError, AttributeError) as error:
+            raise HTTPException(503, 'Paper directions are unavailable') from error
+        return {'results': snapshot['results']}
 
     @app.get('/api/results')
     def results(strategies: str = ''):

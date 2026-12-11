@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — Operate the pre-open forecast as the sole active strategy
+
+- Retain the frozen pre-open models and their existing issuance receipts. Switch the active VM to pre-open collection, inference, settlement and site publishing, and retire the other timers and Telegram notification.
+- Publish direction-only per-symbol results for all four horizons. The showcase selects a daily batch and expands its constituent and transfer forecasts with official opening direction and result when available.
+
 ## 2026-12-10 — Restore Top-3 delivery acknowledgement and settlement
 
 - Validate the frozen protocol in delivery payloads separately from the strategy-specific ledger key. Keep the first V1 payload without an acknowledgement and report it as missing from timely delivery.
