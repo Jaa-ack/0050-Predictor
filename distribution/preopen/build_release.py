@@ -63,7 +63,15 @@ def smoke(executable, temp):
                         return
                     time.sleep(0.2)
             finally:
-                server.terminate()
+                if server.poll() is None:
+                    if sys.platform == 'win32':
+                        # PyInstaller's one-file child keeps the executable open after its
+                        # bootloader exits. Stop our test process tree before cleaning up.
+                        subprocess.run(['taskkill', '/PID', str(server.pid), '/T', '/F'],
+                                       check=True, capture_output=True, timeout=15)
+                    else:
+                        server.terminate()
+                    server.wait(timeout=15)
             raise ValueError('Local website did not open')
 
 

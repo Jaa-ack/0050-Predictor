@@ -5,6 +5,7 @@
 - Add a standalone workstation for point-in-time collection, feature preparation, frozen inference, official-opening settlement and a loopback results page.
 - Expose the Fixed-10 training and portable export recipe. Build native macOS and Windows packages from a reviewed source snapshot and checksum-pinned release weights.
 - Export source and numeric weights through an explicit allowlist, and scan for configured credentials and identifying strings before staging the public release.
+- Stop the Windows executable's full test process tree before removing the native build directory.
 
 ## 2026-12-11 — Complete the single pre-open historical scorecard
 

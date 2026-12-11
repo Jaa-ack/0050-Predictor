@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "open-0050-preopen"
-version = "1.0.1"
+version = "1.0.2"
 description = "Taiwan pre-open direction model for four exchange-session horizons"
 license = "MIT"
 requires-python = ">=3.14,<3.15"
