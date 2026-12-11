@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-11 — Complete the single pre-open historical scorecard
+
+- Recompute all four horizons for the same 50 constituents and five transfer targets with the deployed frozen weights. Restore the missing 50-stock T+5 and T+10 scores.
+- Show the 175-session scorecard with settled denominators and explain how it extends the first 126 anchor sessions.
+
 ## 2026-12-11 — Operate the pre-open forecast as the sole active strategy
 
 - Retain the frozen pre-open models and their existing issuance receipts. Switch the active VM to pre-open collection, inference, settlement and site publishing, and retire the other timers and Telegram notification.

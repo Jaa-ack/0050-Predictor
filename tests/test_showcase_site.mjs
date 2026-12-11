@@ -98,3 +98,13 @@ test('signed publication stores one row per date and horizon and updates when of
   assert.equal((await worker.fetch(await sign([settled]),env)).status,200);
   assert.deepEqual(await get(),[{...settled,updated_at:'2026-12-11T08:40:01.000Z'}]);
 });
+
+test('historical scorecard explains the nested windows and displays one complete score per horizon', () => {
+  const research = page.match(/<section id="research"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
+  assert.match(research,/126 日[\s\S]*前 126[\s\S]*49 個交易日/);
+  assert.doesNotMatch(research,/待核對|126 日窗口<\/th>|%／\d+\.\d+%/);
+  const constituents = research.match(/<table[^>]*>([\s\S]*?)<\/table>/)?.[1] ?? '';
+  for (const h of ['1','5','10','30']) {
+    assert.match(constituents,new RegExp(`T\\+${h}</th><td>\\d+\\.\\d+%</td><td>[\\d,]+／[\\d,]+</td>`));
+  }
+});

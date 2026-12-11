@@ -46,3 +46,23 @@ def test_only_preopen_services_remain_active_in_generated_units():
     assert '08:23:00 Asia/Taipei' in generated['twquant-preopen-forecast.timer']
     assert 'LoadCredential=site:' in generated['twquant-preopen-publish.service']
     assert all('telegram' not in contents for contents in generated.values())
+
+
+def test_backtest_windows_keep_unknown_outcomes_and_count_known_missing_calls():
+    import pandas as pd
+    from scripts.research_preopen_history import horizon_metrics
+
+    rows = pd.DataFrame({
+        'date': pd.to_datetime(['2026-09-20', '2026-09-21', '2026-09-22', '2026-09-23']),
+        'ticker': ['2330'] * 4,
+        'horizon': [5] * 4,
+        'actual_return': [0.02, 0.0, -0.02, None],
+        'probability_up': [0.51, None, 0.2, 0.9],
+        'threshold': [0.5, None, 0.5, 0.5],
+    })
+    results = horizon_metrics(rows)
+    assert results['126']['5']['expected'] == results['126']['5']['known'] == 2
+    assert results['126']['5']['correct'] == 1
+    assert results['175']['5']['expected'] == 4
+    assert results['175']['5']['known'] == 3
+    assert results['175']['5']['accuracy'] == 2/3

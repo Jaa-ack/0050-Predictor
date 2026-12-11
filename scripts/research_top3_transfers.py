@@ -46,12 +46,13 @@ def score_window(slots: pd.DataFrame) -> dict:
     )
 
 
-def load_bundles(release: Path):
+def load_bundles(release: Path, *, names=tuple(BUNDLES)):
     manifest = json.loads((release / 'release_manifest.json').read_bytes())
     if manifest['trained_prior_to'] != START.date().isoformat():
         raise ValueError('Unexpected historical freeze date')
     models, digests = {}, {}
-    for name, task in BUNDLES.items():
+    for name in names:
+        task = BUNDLES[name]
         path = release / name
         digest = _sha(path)
         if digest != manifest['files'][name]['sha256']:

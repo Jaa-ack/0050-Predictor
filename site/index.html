@@ -133,34 +133,35 @@
     <section id="research" class="track" aria-labelledby="research-title">
       <header class="section-head">
         <h2 id="research-title">歷史回測</h2>
-        <p>固定模型回算 2026/03/23 至 09/21 的 126 個基準交易日，另延伸至 12/04 的 175 日窗口。歷史回測與上方的正式發報分開驗收。</p>
+        <p>表格使用 2026/03/23 至 12/04 的 175 個基準交易日，逐檔比較目標日的正式開盤與基準日原始收盤。成分股以同一份經查證的 50 檔名單回算。</p>
       </header>
       <div class="table-scroll" role="region" aria-label="50 檔成分股的歷史回測" tabindex="0">
         <table>
           <caption>50 檔成分股的開盤方向命中率</caption>
-          <thead><tr><th scope="col">期限</th><th scope="col">126 日窗口</th><th scope="col">175 日窗口</th></tr></thead>
+          <thead><tr><th scope="col">期限</th><th scope="col">命中率</th><th scope="col">命中筆數／可評分筆數</th></tr></thead>
           <tbody>
-            <tr><th scope="row">T+1</th><td>70.92%</td><td>70.19%</td></tr>
-            <tr><th scope="row">T+5</th><td colspan="2">盤前版成分股回測待核對</td></tr>
-            <tr><th scope="row">T+10</th><td colspan="2">盤前版成分股回測待核對</td></tr>
-            <tr><th scope="row">T+30</th><td>71.38%</td><td>74.23%</td></tr>
+            <tr><th scope="row">T+1</th><td>70.19%</td><td>6,140／8,748</td></tr>
+            <tr><th scope="row">T+5</th><td>57.14%</td><td>4,884／8,548</td></tr>
+            <tr><th scope="row">T+10</th><td>60.98%</td><td>5,060／8,298</td></tr>
+            <tr><th scope="row">T+30</th><td>74.23%</td><td>5,417／7,298</td></tr>
           </tbody>
         </table>
       </div>
       <div id="transfers" class="table-scroll" role="region" aria-label="五個移轉標的的盤前歷史回測" tabindex="0">
         <table>
-          <caption>五個移轉標的 · 左 126 日／右 175 日</caption>
+          <caption>五個移轉標的的開盤方向命中率</caption>
           <thead><tr><th scope="col">標的</th><th scope="col">T+1</th><th scope="col">T+5</th><th scope="col">T+10</th><th scope="col">T+30</th></tr></thead>
           <tbody>
-            <tr><th scope="row">元大台灣 50 ETF（0050）</th><td>84.13%／82.86%</td><td>59.52%／57.31%</td><td>63.49%／61.45%</td><td>76.19%／79.45%</td></tr>
-            <tr><th scope="row">統一（1216）</th><td>56.35%／55.43%</td><td>57.94%／53.22%</td><td>56.35%／50.60%</td><td>65.87%／63.70%</td></tr>
-            <tr><th scope="row">中鋼（2002）</th><td>71.43%／70.29%</td><td>39.68%／38.01%</td><td>39.68%／37.35%</td><td>47.62%／50.68%</td></tr>
-            <tr><th scope="row">中華電（2412）</th><td>64.29%／64.00%</td><td>53.17%／47.95%</td><td>60.32%／55.42%</td><td>90.48%／91.78%</td></tr>
-            <tr><th scope="row">加權股價指數（IX0001）</th><td>80.16%／79.43%</td><td>60.32%／58.48%</td><td>69.84%／56.63%</td><td>75.40%／78.77%</td></tr>
+            <tr><th scope="row">元大台灣 50 ETF（0050）</th><td>82.86%</td><td>57.31%</td><td>61.45%</td><td>79.45%</td></tr>
+            <tr><th scope="row">統一（1216）</th><td>55.43%</td><td>53.22%</td><td>50.60%</td><td>63.70%</td></tr>
+            <tr><th scope="row">中鋼（2002）</th><td>70.29%</td><td>38.01%</td><td>37.35%</td><td>50.68%</td></tr>
+            <tr><th scope="row">中華電（2412）</th><td>64.00%</td><td>47.95%</td><td>55.42%</td><td>91.78%</td></tr>
+            <tr><th scope="row">加權股價指數（IX0001）</th><td>79.43%</td><td>58.48%</td><td>56.63%</td><td>78.77%</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="table-note">175 日窗口中，每個移轉標的四個期限依序有 175、171、166、146 個可評分基準日。窗口末端尚無開盤答案的日期，仍有預測紀錄，待到期再驗收。</p>
+      <p class="table-note">126 日窗口取同一回測的前 126 個基準交易日（03/23 至 09/21）。175 日窗口沿用同一凍結模型及評分方式，再納入 49 個交易日，表格因此只列涵蓋較廣的 175 日結果。</p>
+      <p class="table-note">回測使用截至 2026/12/07 的正式行情。窗口末段有些較長期限的開盤超出資料範圍，每個移轉標的四個期限依序有 175、171、166、146 筆可評分。這裡呈現歷史重建，上方的每日驗收使用正式發報紀錄。</p>
     </section>
 
     <section id="method" class="method" aria-labelledby="method-title">
