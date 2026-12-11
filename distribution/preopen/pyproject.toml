@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=77,<83"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "open-0050-preopen"
+version = "1.0.1"
+description = "Taiwan pre-open direction model for four exchange-session horizons"
+license = "MIT"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+  "numpy==2.5.4", "pandas==3.1.0", "scipy==1.18.1",
+  "scikit-learn==1.9.1", "joblib==1.6.0", "threadpoolctl==3.7.0",
+  "duckdb==1.5.6", "requests==2.34.2", "tzdata==2026.6"
+]
+
+[project.optional-dependencies]
+training = ["lightgbm==4.7.0", "catboost==1.2.10", "arch==9.0.0"]
+build = ["pyinstaller==6.22.3"]
+
+[project.scripts]
+0050-preopen = "open_preopen.app:main"
+0050-prepare = "open_preopen.train:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+open_preopen = ["public/*.css", "public/*.json"]

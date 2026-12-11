@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11 — Package the pre-open model for public use
+
+- Add a standalone workstation for point-in-time collection, feature preparation, frozen inference, official-opening settlement and a loopback results page.
+- Expose the Fixed-10 training and portable export recipe. Build native macOS and Windows packages from a reviewed source snapshot and checksum-pinned release weights.
+- Export source and numeric weights through an explicit allowlist, and scan for configured credentials and identifying strings before staging the public release.
+
 ## 2026-12-11 — Complete the single pre-open historical scorecard
 
 - Recompute all four horizons for the same 50 constituents and five transfer targets with the deployed frozen weights. Restore the missing 50-stock T+5 and T+10 scores.

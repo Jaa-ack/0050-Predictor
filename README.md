@@ -4,6 +4,10 @@
 
 [線上成果頁](https://tw0050-research-lab.jaaack1203.chatgpt.site) · [模型與評分架構](docs/ARCHITECTURE.md) · [歷史回測及重跑指令](docs/AUCTION_DIRECTION_SCOPE.md)
 
+## 盤前模型的開源發行
+
+獨立的 [0050 盤前開盤方向](https://github.com/Jaa-ack/0050-Preopen) 發行使用目前的凍結模型，提供 macOS、Windows 執行套件、離線成果網頁、行情 CSV 格式、重新訓練及可攜匯出。下載和操作方式見 [發行版 README](distribution/preopen/README.md)。
+
 ## 目前成果
 
 歷史留出期為 2026/03/23–09/21，共 126 個發報日。每日依官方定審重建 50 檔名單。隔日分來源加權加雙向門檻為 **57.22%**，固定答上漲為 **56.30%**。5、10、30 日未顯示相對固定基準的可靠增益。四期限均需以凍結模型在新交易日發報，驗證完整覆蓋、逐檔至少 75% 及雙向辨識能力。
