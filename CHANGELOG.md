@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-12 — Restore research branch CI
+
+- Install LightGBM and CatBoost in the test workflow so pytest can collect and run the V7 model tests.
+
 ## 2026-12-11 — Package the pre-open model for public use
 
 - Add a standalone workstation for point-in-time collection, feature preparation, frozen inference, official-opening settlement and a loopback results page.
