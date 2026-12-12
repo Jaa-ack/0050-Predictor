@@ -49,7 +49,11 @@ def test_price_snapshots_are_immutable_and_roundtrip(tmp_path):
     second_id = store.write_prices(second)
     assert first_id != second_id
     assert store.latest_snapshot_id() == second_id
-    assert store.read_prices(first_id).adj_close.tolist() == [25.5, 26.0]
+    first = store.read_prices(first_id)
+    assert first.adj_close.tolist() == [25.5, 26.0]
+    assert first.ticker.tolist() == ["0050", "0050"]
+    assert first.available_at.tolist() == pd.to_datetime(small_prices().available_at, utc=True).tolist()
+    assert str(first.available_at.dt.tz) == "UTC"
     assert store.read_prices().adj_close.tolist() == [30.0, 31.0]
     assert len(store.list_snapshots()) == 2
     for manifest in tmp_path.glob("snapshots/*/manifest.json"):

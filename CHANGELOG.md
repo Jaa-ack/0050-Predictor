@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-12 — Refresh GitHub dependencies
+
+- Read price snapshots with a DuckDB API supported by both 1.x and 2.x, preserving ticker identifiers and UTC availability timestamps.
+- Update the supported PyArrow and DuckDB ranges after checking snapshot reads and the full test suite.
+
 ## Unreleased — 2026-11-08
 
 - Added past-known own-stock US-sector response coefficients and current-window interactions with paired-observation minima, causal clock alignment and unchanged original feature profiles.

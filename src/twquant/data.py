@@ -171,9 +171,9 @@ class PriceStore:
         if _sha256(parquet_path) != manifest["sha256"]:
             raise ValueError(f"Price snapshot checksum mismatch: {selected_id}")
         with duckdb.connect(":memory:") as connection:
-            prices = connection.execute(
-                "SELECT * FROM read_parquet(?) ORDER BY ticker, date", [str(parquet_path)]
-            ).arrow().read_all().to_pandas()
+            prices = connection.sql(
+                "SELECT * FROM read_parquet(?) ORDER BY ticker, date", params=[str(parquet_path)]
+            ).to_arrow_table().to_pandas()
         result = validate_prices(prices)
         result.attrs["snapshot_id"] = selected_id
         result.attrs["manifest"] = manifest
