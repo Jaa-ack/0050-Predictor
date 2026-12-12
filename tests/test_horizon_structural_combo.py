@@ -341,5 +341,3 @@ def test_best_combo_configs_matches_dev_selected_optimal_structure():
         assert cfgs[h].tag == 'A+C+D+E'
         assert cfgs[h].formulation == 'quantile_crps'
         assert cfgs[h].reconciliation == 'independent'
-
-

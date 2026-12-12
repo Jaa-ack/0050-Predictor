@@ -352,4 +352,3 @@ def test_zero_mu_shift_and_best_structural_configs_api():
     )
     suite = fit_structural_suite(frame, calendar, calendar[285], cfg_zero)
     assert all(suite.horizons[h].mu_shift == 0.0 for h in HORIZONS)
-

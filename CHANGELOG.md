@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-12 — Align the default branch with the live pre-open strategy
+
+- Document the 08:30 paper forecast as the active strategy in the repository entry points and keep the prior 20:00 and parallel strategies available for audit.
+- Preserve inactive branch milestones under archive tags and consolidate active development on `main`.
+
+## 2026-12-12 — Refresh GitHub dependencies
+
+- Read price snapshots with a DuckDB API supported by both 1.x and 2.x, preserving ticker identifiers and UTC availability timestamps.
+- Update the supported PyArrow and DuckDB ranges after checking snapshot reads and the full test suite.
+
 ## 2026-12-12 — Restore research branch CI
 
 - Install LightGBM and CatBoost in the test workflow so pytest can collect and run the V7 model tests.
