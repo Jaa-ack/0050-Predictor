@@ -18,7 +18,8 @@ const packet = results => ({version:5,results});
 test('the showcase has a single forecast, a day selector and expandable stock and transfer directions for each horizon', () => {
   assert.match(page,/盤前開盤方向預測/);
   assert.match(page,/id="batch-day"/);
-  assert.match(page,/每天執行的是推論/);
+  assert.match(page,/已停止定期發報與結算/);
+  assert.match(page,/未結算的期限保留封存時的狀態/);
   assert.doesNotMatch(page,/\bV[123]\b|Top-3|data-arch-tab/);
   for (const horizon of ['1','5','10','30']) {
     const card = page.match(new RegExp(`<article[^>]*data-target="${horizon}"[^>]*>([\\s\\S]*?)</article>`))?.[1] ?? '';

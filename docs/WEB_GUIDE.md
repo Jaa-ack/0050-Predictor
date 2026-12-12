@@ -1,10 +1,10 @@
 # 0050 開盤方向成果頁與執行方式
 
-## 現行 08:30 盤前策略
+## 封存的 08:30 盤前策略
 
-成果頁依基準交易日 T 列出四個期限的成分股與移轉標的方向。發報截止為下一交易日台灣時間 08:30，結算以目標日正式開盤對比 T 日原始收盤。歷史重建與實際發報各自呈現。 [線上成果頁](https://tw0050-research-lab.jaaack1203.chatgpt.site)
+成果頁依基準交易日 T 列出四個期限的成分股與移轉標的方向。原發報截止為下一交易日台灣時間 08:30，結算以目標日正式開盤對比 T 日原始收盤。歷史重建與實際發報各自呈現。發報、結算和站端同步均已停止。 [線上成果頁](https://tw0050-research-lab.jaaack1203.chatgpt.site)
 
-正式 VM 入口為 `scripts.operate_preopen_paper`。使用 `--root` 指向現行私人工作目錄、`--reference` 指向私人參考目錄，執行 `check` 可驗證凍結模型、協定和移轉標的設定。收件、發報、結算及同步由 `twquant-preopen-*` 服務管理。成果頁接收逐檔方向和到期結果，原始行情、機率及完整回執保存在私人目錄。 [VM 操作](CLOUD_PILOT.md#現行-0830-盤前排程) · [本機發行版](../distribution/preopen/README.md)
+原 VM 入口為 `scripts.operate_preopen_paper`，曾透過 `twquant-preopen-*` 服務收件、發報、結算及同步。要在自己的電腦使用凍結模型，可使用獨立發行版。 [原 VM 流程](CLOUD_PILOT.md#已停用的-0830-盤前排程) · [本機發行版](../distribution/preopen/README.md)
 
 ## 封存的 20:00 流程與舊工作台
 

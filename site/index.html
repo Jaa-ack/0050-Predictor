@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f8f8f2">
-  <meta name="description" content="每日 08:30 前發報的 0050 成分股開盤方向預測。按日期核對四個交易日期限的預測和實際結果。">
+  <meta name="description" content="0050 成分股 08:30 盤前預測的封存成果。按日期查閱四個交易日期限的發報、結算與歷史回測。">
   <title>0050 Predict · 盤前開盤方向預測</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/showcase.css">
@@ -15,7 +15,7 @@
   <header class="masthead wrap">
     <a href="/" class="brand">0050<span> Predict</span></a>
     <nav aria-label="頁面導覽">
-      <a href="#results">最新發報</a>
+      <a href="#results">發報紀錄</a>
       <a href="#research">歷史回測</a>
       <a href="#method">系統架構</a>
     </nav>
@@ -23,17 +23,17 @@
   <main class="wrap">
     <section class="intro" aria-labelledby="title">
       <h1 id="title">盤前開盤方向預測</h1>
-      <p>每天 08:30 前發報，預測 0050 的 50 檔成分股和 5 個移轉標的。各期限都比較目標日開盤與基準日原始收盤。</p>
+      <p>已停止定期發報與結算。這裡保留曾於 08:30 前發出的 50 檔成分股和 5 個移轉標的預測，以及已公布的結算結果。</p>
     </section>
 
     <section id="results" class="scoreboard" aria-labelledby="results-title">
       <header class="section-head">
-        <h2 id="results-title">每日發報與驗收</h2>
+        <h2 id="results-title">封存發報與驗收</h2>
         <p id="latest-caption" aria-live="polite">正在讀取發報紀錄</p>
         <p class="last-sync">最後同步 <time id="last-sync">—</time>（台灣時間）</p>
         <label class="batch-picker" hidden>發報交易日 <select id="batch-day"></select></label>
       </header>
-      <p class="result-note">T 是發報日前一個交易日。T+1／5／10／30 分別看第 1、5、10、30 個交易日的開盤。開盤等於基準日收盤時算未漲。正式日報公布後才會顯示實際方向及命中。</p>
+      <p class="result-note">T 是發報日前一個交易日。T+1／5／10／30 分別看第 1、5、10、30 個交易日的開盤。開盤等於基準日收盤時算未漲。未結算的期限保留封存時的狀態。</p>
       <div class="results-grid" id="latest-results">
         <article class="result" data-target="1">
           <h3>T+1 · 隔日</h3>
@@ -161,13 +161,13 @@
         </table>
       </div>
       <p class="table-note">126 日窗口取同一回測的前 126 個基準交易日（03/23 至 09/21）。175 日窗口沿用同一凍結模型及評分方式，再納入 49 個交易日，表格因此只列涵蓋較廣的 175 日結果。</p>
-      <p class="table-note">回測使用截至 2026/12/07 的正式行情。窗口末段有些較長期限的開盤超出資料範圍，每個移轉標的四個期限依序有 175、171、166、146 筆可評分。這裡呈現歷史重建，上方的每日驗收使用正式發報紀錄。</p>
+      <p class="table-note">回測使用截至 2026/12/07 的正式行情。窗口末段有些較長期限的開盤超出資料範圍，每個移轉標的四個期限依序有 175、171、166、146 筆可評分。這裡呈現歷史重建，上方的封存驗收使用當時的正式發報紀錄。</p>
     </section>
 
     <section id="method" class="method" aria-labelledby="method-title">
       <header class="section-head">
-        <h2 id="method-title">模型如何訓練、每天如何預測</h2>
-        <p>模型先以固定十檔歷史資料離線訓練與校準，再把權重、補值規則及判定門檻凍結成模型檔。每天執行的是推論。VM 取得新行情、更新特徵後，把當天的特徵送入同一組已訓練的模型，算出各標的四個期限的上漲機率。訓練與校準參數每天沿用。上漲機率達 50% 判上漲，其餘判未漲。</p>
+        <h2 id="method-title">模型如何訓練與預測</h2>
+        <p>模型先以固定十檔歷史資料離線訓練與校準，再把權重、補值規則及判定門檻凍結成模型檔。當時每批以已收件的特徵推論各標的四個期限的上漲機率。上漲機率達 50% 判上漲，其餘判未漲。</p>
       </header>
       <dl class="arch-overview">
         <div><dt>資料來源</dt><dd>證交所日行情及籌碼、元大公布的成分股名單、期交所台指及電子期夜盤，以及 Yahoo Finance 的已收盤海外行情。</dd></div>

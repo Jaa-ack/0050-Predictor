@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const states = {settled:'已結算',pending:'待到期',missing_report:'缺報',late:'遲報',incomplete:'部分結果待齊'};
+const states = {settled:'已結算',pending:'封存時未到期',missing_report:'缺報',late:'遲報',incomplete:'部分結果未結算'};
 const transferNames = {'0050':'元大台灣 50 ETF（0050）','1216':'統一（1216）',
   '2002':'中鋼（2002）','2412':'中華電（2412）','IX0001':'加權股價指數（IX0001）'};
 const taipeiTime = new Intl.DateTimeFormat('zh-TW', {
@@ -181,7 +181,7 @@ function tableRow([ticker,prediction,actual], scope, matured) {
   instrument.scope = 'row';
   instrument.textContent = scope === 'transfers' ? transferNames[ticker] : ticker;
   row.append(instrument);
-  const verdict = actual === null ? (matured ? '行情待補' : '待到期')
+  const verdict = actual === null ? (matured ? '封存時缺行情' : '封存時未結算')
     : prediction === null ? '缺答' : prediction === actual ? '命中' : '未命中';
   for (const label of [direction(prediction),direction(actual),verdict]) {
     const cell = document.createElement('td');
@@ -194,7 +194,7 @@ function tableRow([ticker,prediction,actual], scope, matured) {
 function scoreLabel(cells, expected, matured, label) {
   const count = countDirections(cells);
   if (matured) {
-    if (!count.known) return `${label}等待官方開盤價`;
+    if (!count.known) return `${label}封存時缺官方開盤價`;
     const percentage = 100 * count.hits / expected;
     return `${label} ${count.hits}／${expected}（${percentage.toFixed(0)}%） · 已知 ${count.known}／${expected}`;
   }
@@ -269,12 +269,11 @@ function mount() {
       }
       show(selected);
     } catch {
-      $('latest-caption').textContent = '目前無法更新發報紀錄';
+      $('latest-caption').textContent = '目前無法讀取封存發報紀錄';
     }
   }
 
   refresh();
-  setInterval(refresh,60_000);
 }
 
 if (typeof document !== 'undefined') mount();

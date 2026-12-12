@@ -1,8 +1,8 @@
 # 架構與可重現性
 
-## 現行 08:30 盤前策略
+## 封存的 08:30 盤前策略
 
-正式發報由 `scripts.operate_preopen_paper` 載入固定十檔訓練的凍結權重。T+1 使用隔夜行情與個股特徵估計 Student-t 報酬分布。T+5、T+10、T+30 使用總經方向及廣度訊號，再結合個股價量、籌碼、估值和已知除息資訊推論。交易日時間、資料截止與私人帳本的操作方式見 [盤前操作](WEB_GUIDE.md)。[成果頁的模型架構](https://tw0050-research-lab.jaaack1203.chatgpt.site/#method)
+原發報由 `scripts.operate_preopen_paper` 載入固定十檔訓練的凍結權重。T+1 使用隔夜行情與個股特徵估計 Student-t 報酬分布。T+5、T+10、T+30 使用總經方向及廣度訊號，再結合個股價量、籌碼、估值和已知除息資訊推論。 [封存操作說明](WEB_GUIDE.md#封存的-0830-盤前策略) · [成果頁的模型架構](https://tw0050-research-lab.jaaack1203.chatgpt.site/#method)
 
 ## 封存 20:00 盤後開盤系統
 

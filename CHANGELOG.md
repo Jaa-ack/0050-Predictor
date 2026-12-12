@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-12 — Retire the 0050 VM deployment
+
+- Remove the VM's 0050 deployment, recurring jobs and private runtime data, and verify the separate Telegram system is healthy.
+- Label the published scorecard as an archive. Preserve published directions and outcomes and show unsettled horizons as of the archive.
+
 ## 2026-12-12 — Align the default branch with the live pre-open strategy
 
 - Document the 08:30 paper forecast as the active strategy in the repository entry points and keep the prior 20:00 and parallel strategies available for audit.
