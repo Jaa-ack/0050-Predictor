@@ -1,0 +1,158 @@
+const FIELDS = ['date','target','target_date','matured','state','issued_at','constituents','transfers'];
+const TRANSFERS = new Set(['0050','1216','2002','2412','IX0001']);
+const TARGETS = new Set(['1','5','10','30']);
+const STATES = new Set(['pending','settled','missing_report','late','incomplete']);
+const encode = new TextEncoder();
+const secure = {
+  'Cache-Control':'no-store',
+  'Content-Security-Policy':"default-src 'self'; script-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'",
+  'X-Content-Type-Options':'nosniff',
+  'Referrer-Policy':'no-referrer',
+};
+const types = {'/':'text/html; charset=utf-8','/showcase.css':'text/css; charset=utf-8',
+  '/showcase.js':'text/javascript; charset=utf-8'};
+
+function json(body, status=200) {
+  return Response.json(body, {status,headers:secure});
+}
+
+function validDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const stamp = new Date(value);
+  return Number.isFinite(+stamp) && stamp.toISOString().slice(0,10) === value;
+}
+
+function validDirections(cells, scope, row) {
+  if (!Array.isArray(cells)) return false;
+  const expected = scope === 'transfers' ? 5 : 50;
+  if (cells.length !== expected && !(scope === 'constituents' && row.state === 'missing_report' && cells.length === 0)) {
+    return false;
+  }
+  const names = new Set();
+  for (const cell of cells) {
+    if (!Array.isArray(cell) || cell.length !== 3) return false;
+    const [ticker,prediction,actual] = cell;
+    if (typeof ticker !== 'string' || names.has(ticker) ||
+        !(scope === 'transfers' ? TRANSFERS.has(ticker) : /^[1-9]\d{3}$/.test(ticker)) ||
+        ![prediction,actual].every(value => value === null || typeof value === 'boolean') ||
+        (!row.matured && actual !== null) ||
+        (['missing_report','late'].includes(row.state) && prediction !== null) ||
+        (row.state === 'settled' && (prediction === null || actual === null))) return false;
+    names.add(ticker);
+  }
+  return true;
+}
+
+function validReceipt(row, today) {
+  if (row.state === 'missing_report') return row.issued_at === null;
+  if (typeof row.issued_at !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(row.issued_at)) return false;
+  const instant = Date.parse(row.issued_at);
+  if (!Number.isFinite(instant) || new Date(instant).toISOString() !== row.issued_at) return false;
+  const taipei = new Date(instant + 8*3600*1000).toISOString();
+  const day = taipei.slice(0,10);
+  const clock = taipei.slice(11,19);
+  if (day <= row.date || day > today || day > row.target_date ||
+      (row.target === '1' && day !== row.target_date)) return false;
+  return row.state === 'late' ? clock >= '08:30:00' : clock >= '08:15:00' && clock < '08:30:00';
+}
+
+export function parseBatch(batch, today) {
+  if (batch?.version !== 5 || Object.keys(batch).length !== 2 ||
+      !Array.isArray(batch.results) || batch.results.length > 4) throw new Error('invalid_batch');
+  const seen = new Set();
+  for (const row of batch.results) {
+    const slot = `${row?.date}|${row?.target}`;
+    if (!row || Object.keys(row).length !== FIELDS.length || !FIELDS.every(key => Object.hasOwn(row,key)) ||
+        !validDate(row.date) || row.date < '2026-12-10' || row.date > today ||
+        !validDate(row.target_date) || row.target_date <= row.date || typeof row.matured !== 'boolean' ||
+        !TARGETS.has(row.target) || !STATES.has(row.state) ||
+        (row.matured && row.target_date > today) ||
+        (row.state === 'pending' && row.matured) ||
+        (['settled','incomplete'].includes(row.state) && !row.matured) ||
+        !validReceipt(row,today) || !validDirections(row.constituents,'constituents',row) ||
+        !validDirections(row.transfers,'transfers',row) || seen.has(slot)) throw new Error('invalid_result');
+    seen.add(slot);
+  }
+  return batch.results;
+}
+
+export const signedMessage = (timestamp, body) => encode.encode(`${timestamp}\n${body}`);
+
+async function bodyText(request) {
+  const limit = 12000;
+  if (!request.body || Number(request.headers.get('content-length')) > limit) throw new Error('body_size');
+  const reader = request.body.getReader();
+  const buffer = new Uint8Array(limit);
+  let used = 0;
+  while (true) {
+    const {value,done} = await reader.read();
+    if (done) break;
+    if (used+value.length > limit) {
+      await reader.cancel();
+      throw new Error('body_size');
+    }
+    buffer.set(value,used);
+    used += value.length;
+  }
+  return new TextDecoder('utf-8',{fatal:true}).decode(buffer.subarray(0,used));
+}
+
+async function save(request, env) {
+  const timestamp = request.headers.get('X-Paper-Timestamp');
+  const signature = request.headers.get('X-Paper-Signature');
+  const signingKey = env.PAPER_STRATEGY_WRITE_KEY;
+  if (!signingKey || !/^\d{10}$/.test(timestamp ?? '') ||
+      Math.abs(Date.now()/1000-Number(timestamp)) > 300 || !/^[a-f0-9]{64}$/.test(signature ?? '')) {
+    return json({error:'unauthorized'},401);
+  }
+  let text;
+  try { text = await bodyText(request); } catch { return json({error:'invalid_body'},400); }
+  const key = await crypto.subtle.importKey(
+    'raw',encode.encode(signingKey),{name:'HMAC',hash:'SHA-256'},false,['verify']);
+  const bytes = Uint8Array.from(signature.match(/../g),v => parseInt(v,16));
+  if (!await crypto.subtle.verify('HMAC',key,bytes,signedMessage(timestamp,text))) {
+    return json({error:'unauthorized'},401);
+  }
+  let rows;
+  try {
+    const batch = JSON.parse(text);
+    rows = parseBatch(batch,new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'}).format(new Date()));
+  } catch {
+    return json({error:'invalid_batch'},400);
+  }
+  try {
+    const updated = new Date().toISOString();
+    const sql = `INSERT INTO preopen_results (date,target,payload,updated_at) VALUES (?,?,?,?)
+      ON CONFLICT(date,target) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at
+      WHERE preopen_results.payload IS NOT excluded.payload`;
+    if (rows.length) {
+      await env.DB.batch(rows.map(row => env.DB.prepare(sql).bind(
+        row.date,row.target,JSON.stringify(row),updated)));
+    } else {
+      await env.DB.prepare('SELECT count(*) AS records FROM preopen_results').first();
+    }
+    return json({accepted:rows.length});
+  } catch {
+    return json({error:'storage_unavailable'},503);
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    if (path === '/api/preopen-settlements' && request.method === 'POST') return save(request,env);
+    if (request.method !== 'GET') return json({error:'method'},405);
+    if (path === '/api/results' || path === '/api/preopen-results') {
+      try {
+        const {results} = await env.DB.prepare(`SELECT payload,updated_at FROM preopen_results
+          ORDER BY date,CAST(target AS INTEGER)`).all();
+        return json({results:results.map(row => ({...JSON.parse(row.payload),updated_at:row.updated_at}))});
+      } catch { return json({error:'storage_unavailable'},503); }
+    }
+    const content = typeof SITE_ASSETS === 'object' ? SITE_ASSETS[path] : undefined;
+    if (typeof content !== 'string' || !Object.hasOwn(types,path)) return json({error:'not_found'},404);
+    return new Response(content,{headers:{...secure,'Content-Type':types[path]}});
+  }
+};

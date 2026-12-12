@@ -41,7 +41,7 @@
 ```bash
 .venv/bin/python -m twquant --root artifacts/fixed-ten research --config configs/research_fixed_ten.json --events artifacts/fixed-ten/sources/events.csv
 .venv/bin/python -m twquant --root artifacts/fixed-ten holdout
-.venv/bin/python -m twquant --root artifacts/fixed-ten serve --port 8000
+.venv/bin/python -m twquant --root artifacts/fixed-ten serve-archive --port 8000
 ```
 
 `runs/<run_id>/`包含十檔`oos_predictions.parquet`、`holdout_predictions.parquet`及另外的`transfer_oos_predictions.parquet`、`transfer_holdout_predictions.parquet`。網頁「歷史回測」分開呈現兩期延伸指標，可切換1／5／20日。

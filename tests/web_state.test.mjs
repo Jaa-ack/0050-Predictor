@@ -82,3 +82,52 @@ test('transfer table keeps development and reserved metrics separate for the sel
   assert.equal(state.transferRows(report,5,'holdout').length,0);
   assert.deepEqual(state.transferRows({},1,'holdout'),[]);
 });
+
+test('opening filters keep explicit misses distinct from unresolved outcomes', async () => {
+  const { openingRows } = await import('../src/twquant/static/opening-state.js');
+  const rows = [{ticker:'2330', correct: true}, {ticker:'2454', correct: false}, {ticker:'2317', correct:null}];
+  assert.deepEqual(openingRows(rows, '聯發', 'all').map(row => row.ticker), ['2454']);
+  assert.deepEqual(openingRows(rows, '', 'miss').map(row => row.ticker), ['2454']);
+  assert.deepEqual(openingRows(rows, '', 'pending').map(row => row.ticker), ['2317']);
+});
+
+test('transfer instruments can be inspected without adding them to constituent results', async () => {
+  const { openingRows } = await import('../src/twquant/static/opening-state.js');
+  const rows = [{ticker:'2330', constituent:true, transfer:false},
+    {ticker:'1216', constituent:true, transfer:true}, {ticker:'0050', constituent:false, transfer:true}];
+  assert.deepEqual(openingRows(rows, '', 'all').map(row => row.ticker), ['2330','1216']);
+  assert.deepEqual(openingRows(rows, '', 'transfer').map(row => row.ticker), ['1216','0050']);
+});
+
+test('the architecture highlights only the chosen source path', async () => {
+  const { tracedEdges } = await import('../src/twquant/static/flow-state.js');
+  const edges = [{from:'price',to:'snapshot'}, {from:'volume',to:'snapshot'}, {from:'snapshot',to:'model'},
+    {from:'auction',to:'cutoff'}, {from:'cutoff',to:'model'}, {from:'model',to:'result'}];
+  assert.deepEqual(tracedEdges(edges,'price').map(e=>e.from), ['price','snapshot','model']);
+  assert.deepEqual(tracedEdges(edges,'cutoff').map(e=>e.from), ['auction','cutoff','model']);
+});
+
+test('opening evidence counts no replay or synthetic days toward prospective issuance', async () => {
+  const { openingEvidence } = await import('../src/twquant/static/opening-state.js');
+  assert.match(openingEvidence('snapshot', 'chronological_auction_comparison', true), /合成示範/);
+  assert.match(openingEvidence('local', 'chronological_auction_comparison', true), /收件重播.*實際發報 0／126 日/);
+  assert.match(openingEvidence('local', 'synthetic', true), /合成示範/);
+  assert.match(openingEvidence('local', 'unknown', true), /待驗證/);
+  assert.match(openingEvidence('local', 'chronological_auction_comparison', false), /待驗證/);
+});
+
+test('private delivery status is separate from the synthetic opening preview', async () => {
+  const { deliveryStatus } = await import('../src/twquant/static/opening-state.js');
+  const counts = {timely:1, due:3, planned:126, late:1, missing:1};
+  assert.equal(deliveryStatus('snapshot', counts), '');
+  assert.equal(deliveryStatus('local', null), '');
+  assert.match(deliveryStatus('local', counts), /及時 1／126 日.*到期 3 日.*遲報 1 日.*缺報 1 日/);
+});
+
+test('the opening date caption identifies the synthetic demo window and routes real results', async () => {
+  const { openingWindow } = await import('../src/twquant/static/opening-state.js');
+  const days = [{date:'2026-11-09'}, {date:'2026-11-13'}];
+  assert.equal(openingWindow('snapshot','synthetic',days),'合成示範 · 2026/11/09–11/13');
+  assert.equal(openingWindow('local','chronological_auction_comparison',days),'收件重播 · 2026/11/09–11/13');
+  assert.equal(openingWindow('local','unknown',[]),'尚無研究日期');
+});

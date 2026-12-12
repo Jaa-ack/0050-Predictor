@@ -2,49 +2,181 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#142923">
-  <meta name="description" content="0050 多因子研究工作台：歷史回測、股價預測、資料來源與逐日校準。">
-  <title>0050 Research · 多因子研究工作台</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a2e">
+  <meta name="description" content="0050 Predict 的開盤方向與盤中變價模型、驗證結果及每日紙上推演">
+  <title>研究工作台 | 0050 Predict</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./assets/app.css">
-  <script type="module" src="./assets/app.js"></script>
+  <link rel="stylesheet" href="./assets/opening.css">
+  <script type="module" src="./assets/opening.js"></script>
 </head>
 <body>
-  <a class="skip-link" href="#main">跳至主要內容</a>
-  <div class="app-shell">
-    <aside class="sidebar" aria-label="主要導覽">
-      <a class="brand" href="#overview" aria-label="0050 Research 首頁">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <span><strong>0050<span class="brand-dot">.</span></strong><small>RESEARCH WORKSPACE</small></span>
-      </a>
-      <div class="sidebar-caption">研究工作台 <span>WORKSPACE</span></div>
-      <nav class="nav" id="navigation">
-        <a href="#overview" data-page="overview"><span data-icon="overview"></span>研究總覽<span class="nav-arrow">↗</span></a>
-        <a href="#forecasts" data-page="forecasts"><span data-icon="forecast"></span>個股預測</a>
-        <a href="#backtests" data-page="backtests"><span data-icon="chart"></span>歷史回測</a>
-        <a href="#sources" data-page="sources"><span data-icon="database"></span>資料來源<span class="nav-count" id="source-count">—</span></a>
-        <a href="#workflows" data-page="workflows"><span data-icon="workflow"></span>工作流程</a>
-        <a href="#gaps" data-page="gaps"><span data-icon="check"></span>待完成項目</a>
-      </nav>
-      <div class="sidebar-method"><span class="eyebrow">RESEARCH PROCESS</span><div class="process-line"><i></i><span>歷史資料驗證</span></div><div class="process-line"><i></i><span>樣本外回測</span></div><div class="process-line"><i></i><span>逐日預測與校準</span></div><a href="https://github.com/Jaa-ack/0050-Predictor/blob/main/docs/METHODOLOGY.md" target="_blank" rel="noopener noreferrer">了解研究方法 <span>↗</span></a></div>
-      <div class="sidebar-bottom"><div class="connection"><span class="status-dot"></span><span id="connection-label">連線中</span></div><div class="sidebar-version">v0.2.0 <span>Asia / Taipei</span></div></div>
-    </aside>
-    <div class="workspace">
-      <header class="topbar">
-        <div class="breadcrumb"><span class="breadcrumb-home" data-icon="grid"></span><span>工作台</span><span class="slash">/</span><strong id="breadcrumb-title">研究總覽</strong></div>
-        <div class="topbar-actions"><span class="local-clock" id="local-clock">Asia / Taipei</span><span class="topbar-divider"></span><label class="workspace-picker"><span class="status-dot"></span><select id="workspace-select" aria-label="選擇資料工作區"><option value="demo">示範工作區</option></select></label><a class="icon-button github-link" id="github-link" href="https://github.com/Jaa-ack/0050-Predictor" target="_blank" rel="noopener noreferrer" aria-label="開啟 GitHub 專案"><span data-icon="github"></span></a></div>
-      </header>
-      <main id="main" tabindex="-1">
-        <div class="page-heading"><div><div class="eyebrow">TAIWAN EQUITY · MULTI-FACTOR RESEARCH</div><h1 id="page-title">研究總覽</h1><p id="page-subtitle">從資料驗證到預測校準，讓每一次研究都有依據。</p></div><div class="heading-actions"><span class="updated-label" id="updated-label">正在載入研究結果</span><button class="button button-secondary" id="refresh-button"><span data-icon="refresh"></span><span>重新整理</span></button></div></div>
-        <div id="environment-banner" class="environment-banner" role="status"><span class="banner-icon" data-icon="flask"></span><div><strong>正在連接研究工作區</strong><span>讀取回測、預測與資料來源狀態…</span></div></div>
-        <div id="error-banner" class="error-banner" role="alert" hidden></div>
-        <div id="page-content" aria-live="polite"><div class="loading-state"><span class="spinner"></span>正在載入研究資料</div></div>
-        <footer class="footer"><span>0050 Research <span class="footer-dot">·</span> 多因子預測與估值研究</span><span>歷史結果不代表未來表現 <span class="footer-dot">·</span> 僅供研究與影子驗證</span></footer>
-      </main>
+  <a class="skip" href="#main">跳至主要內容</a>
+  <aside class="rail" aria-label="工作台導覽">
+    <a class="brand" href="#overview">
+      <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span><strong>0050 Predict</strong><small>台股研究工作台</small></span>
+    </a>
+    <nav class="nav">
+      <a class="nav-link active" href="#paper"><i class="nav-icon overview-icon" aria-hidden="true"></i>推演總覽</a>
+      <a class="nav-link" href="#paper-results"><i class="nav-icon list-icon" aria-hidden="true"></i>當日結果</a>
+      <a class="nav-link" href="#overview"><i class="nav-icon archive-icon" aria-hidden="true"></i>開盤研究</a>
+      <a class="nav-link" href="#research"><i class="nav-icon archive-icon" aria-hidden="true"></i>日線研究</a>
+      <a class="nav-link" href="#architecture"><i class="nav-icon flow-icon" aria-hidden="true"></i>系統架構</a>
+    </nav>
+    <div class="rail-bottom">
+      <span id="rail-status">正在連接</span>
     </div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <div class="header-actions"><span class="time-zone">臺北時間 UTC+8</span><span class="mode-pill" id="mode">連線中</span></div>
+    </header>
+    <main id="main">
+      <section class="paper-overview" id="paper" aria-labelledby="paper-title">
+        <div class="heading">
+          <div>
+            <h1 id="paper-title">實盤行情紙上推演</h1>
+            <p>三個評分目標 · 每個交易日完整 50 檔 · 2026/12/03 起排定</p>
+          </div>
+          <a class="paper-link" href="#paper-results">查看當日結果</a>
+        </div>
+        <div class="paper-grid">
+          <article class="panel paper-card">
+            <h2>08:59 開盤方向</h2>
+            <p>以 08:58:30 起的最新合格試撮與上一交易日原始收盤比較。08:58:59 截止取件，整批須提前送達，08:59 生效。</p>
+            <p>正式開盤高於前收算開高，平盤列未開高。缺合格試撮或前收時，答未開高。</p>
+          </article>
+          <article class="panel paper-card">
+            <h2>10:00 首次變價</h2>
+            <p>價差反彈模型比較最新成交在最佳買賣價之間的位置，預測下一次成交價變動向上或向下。模型以固定十檔的合成情境校準，缺有效輸入時沿用凍結的共同先驗。</p>
+            <p>同一批方向各以 60 秒與 300 秒結算。保留買賣價差造成的跳動，無變價、缺答與遲報均計錯。</p>
+          </article>
+          <article class="panel paper-card">
+            <h2>資料如何整合</h2>
+            <p>富邦唯讀行情提供試撮、成交與五檔。元大申贖名單核對開盤股池，證交所正式開收盤驗證開盤方向。</p>
+            <p>交易所時間與實收時間分開歸檔。私人 SQLite 保存收件與發報，盤後核對答案、結算及備份。</p>
+          </article>
+        </div>
+        <section class="panel paper-validation" aria-labelledby="paper-validation-title">
+          <header class="panel-heading"><div><h2 id="paper-validation-title">模型驗證紀錄</h2>
+            <p>依資料與目標各自計分。固定十檔用於訓練、校準與選模，其餘股票只供評估。</p></div></header>
+          <div class="table-frame" role="region" tabindex="0" aria-label="各目標的既有驗證成績">
+            <table><thead><tr><th scope="col">證據</th><th scope="col">命中／分母</th><th scope="col">準確率</th><th scope="col">最弱五檔平均</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">開盤直接試撮 · 11/23–27 歷史重播</th><td>236／250</td><td>94.40%</td><td>80.00%</td></tr>
+                <tr><th scope="row">開盤多來源提升樹 · 126 日歷史重建</th><td>4,424／6,300</td><td>70.22%</td><td>55.70%</td></tr>
+                <tr><th scope="row">首次變價 60 秒 · 11/16–20 舊紙上試驗</th><td>30／250</td><td>12.00%</td><td>0.00%</td></tr>
+                <tr><th scope="row">首次變價 300 秒 · 11/16–20 舊紙上試驗</th><td>36／250</td><td>14.40%</td><td>0.00%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="paper-notes">
+            <p>開盤研究曾比較線性、分來源加權與提升樹，使用個股價量、美股及 ADR、期貨夜盤、區域行情、匯率和籌碼。公司行動、財報、法說會與新聞另做消融；正式排程目前使用直接試撮及價差反彈規則。</p>
+            <p>五日試撮重播全數作答，最低單檔 80%；126 日重建最低單檔 51.52%。12/03 起的新協定以實際發報與盤後收件另計。</p>
+          </div>
+        </section>
+      </section>
+      <section id="overview" class="overview" aria-labelledby="title">
+        <section class="panel comparison paper-methods" aria-labelledby="paper-methods-title">
+          <header class="panel-heading"><div><h2 id="paper-methods-title">三種開盤方法</h2>
+            <p>同一批 11/24–27、每日 50 檔的歷史留出成績</p></div></header>
+          <div class="table-frame" role="region" aria-label="開盤方法、資料及留出成績" tabindex="0">
+            <table><thead><tr><th scope="col">方法</th><th scope="col">輸入及判定方式</th><th scope="col">命中</th></tr></thead><tbody>
+              <tr><th scope="row">原試撮模型</th><td>用試撮價相對前收的價差、試撮量及五檔買賣量不平衡，擬合正則化邏輯斯迴歸。開高機率超過 50% 判為開高。</td><td>91／200（45.5%）</td></tr>
+              <tr class="active-model"><th scope="row">直接試撮 · 正式發報</th><td>取截止前收到的最新合格試撮價。高於前收判為開高，平盤、低於前收或缺合格訊號均答未開高。</td><td>190／200（95.0%）</td></tr>
+              <tr><th scope="row">試撮＋修正</th><td>從較早、已結算的固定十檔估計正式開盤相對試撮的中位偏差，加回試撮價差後再判方向。這四日與直接試撮命中相同。</td><td>190／200（95.0%）</td></tr>
+            </tbody></table>
+          </div>
+        </section>
+        <div class="heading">
+          <div>
+            <h2 id="title" class="paper-research-title">開盤研究樣本</h2>
+            <p>切換下方研究配方可看逐筆因子。正式發報請到<a class="paper-inline" href="#paper-results">當日預測結果</a>。</p>
+          </div>
+          <div class="heading-actions">
+            <div class="segment" aria-label="開盤模型">
+              <button type="button" data-view="week" aria-pressed="true" aria-controls="architecture predictions">原試撮模型</button>
+              <button type="button" data-view="repair" aria-pressed="false" aria-controls="architecture predictions">試撮＋修正</button>
+            </div>
+            <button class="secondary" type="button" id="refresh">重新整理</button>
+          </div>
+        </div>
+        <p id="alert" class="alert" role="status" hidden></p>
+        <div id="metrics" class="metrics" aria-label="核心指標" aria-live="polite"></div>
+        <p id="delivery-status" class="comparison-note" hidden></p>
+        <section class="panel comparison" aria-labelledby="comparison-title">
+          <header class="panel-heading"><div><h2 id="comparison-title">同日模型比較</h2><p id="comparison-date"></p></div></header>
+          <div id="comparison" class="table-frame" role="region" aria-label="配對驗證分數" tabindex="0"></div>
+          <div id="paired-window" class="paired-window"></div>
+        </section>
+        <section class="panel comparison" id="source-study" aria-labelledby="source-study-title" hidden>
+          <header class="panel-heading"><div><h2 id="source-study-title">多來源歷史驗證</h2><p id="source-study-range"></p></div></header>
+          <div class="table-frame" id="source-study-scores" role="region" aria-label="歷史留出分數" tabindex="0"></div>
+        </section>
+        <section class="panel network" id="architecture" aria-labelledby="architecture-title">
+          <header class="panel-heading">
+            <div><h2 id="architecture-title">系統運作圖</h2><p>選取節點或連線查看資料與權重</p></div>
+            <span id="flow-key" class="flow-key">資料線寬 · 影響比重</span>
+          </header>
+          <div class="flow-layout">
+            <div class="flow-board" id="flow-board"><canvas id="flow-canvas" aria-hidden="true"></canvas><div id="flow-layer"></div></div>
+            <div class="flow-inspector" id="flow-inspector" aria-live="polite"></div>
+          </div>
+        </section>
+        <div class="dashboard">
+          <section class="panel trend" aria-labelledby="trend-title">
+            <header class="panel-heading">
+              <div><h2 id="trend-title">逐日試撮覆蓋</h2><p id="trend-subtitle"></p></div>
+              <span id="trend-legend" class="chart-legend"></span>
+            </header>
+            <div id="trend"></div>
+          </section>
+        </div>
+      </section>
+      <section class="panel predictions" id="predictions" aria-labelledby="predictions-title">
+        <header class="panel-heading prediction-heading">
+          <div><h2 id="predictions-title">逐筆開盤研究樣本</h2><p id="prediction-context"></p><p id="opening-window"></p></div>
+          <div class="table-controls">
+            <label><span class="visually-hidden">交易日</span><select id="decision-day" aria-label="交易日"></select></label>
+            <label><span class="visually-hidden">代號或公司</span><input id="query" type="search" placeholder="搜尋代號或公司" autocomplete="off"></label>
+            <label><span class="visually-hidden">篩選結果</span><select id="result-filter" aria-label="篩選結果"><option value="all">成分股結果</option><option value="hit">命中</option><option value="miss">未命中</option><option value="pending">缺答案</option></select></label>
+          </div>
+        </header>
+        <div class="prediction-key"><span><b>比較基準</b> 上一交易日收盤</span><span><b>未高於</b> 平盤或開低</span><span><b>缺答案</b> 計入評分分母</span></div>
+        <div class="table-frame">
+          <table>
+            <thead><tr><th scope="col">標的</th><th scope="col">預測</th><th scope="col" id="signal-column">高於前收分數</th><th scope="col" class="actual-col">正式開盤</th><th scope="col" class="result-col">判定</th><th scope="col"><span class="visually-hidden">影響因素</span></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div id="table-empty" class="empty" hidden></div>
+        <div class="table-bottom"><span id="row-count" aria-live="polite"></span><div class="pagination"><button id="previous" type="button">上一頁</button><span id="page-number"></span><button id="next" type="button">下一頁</button></div></div>
+      </section>
+      <section class="panel daily-panel" id="research" aria-labelledby="research-title">
+        <header class="panel-heading prediction-heading">
+          <div><h2 id="research-title">日線研究</h2><p>未來收盤相對基準日收盤</p></div>
+          <div class="table-controls">
+            <label><span class="visually-hidden">日線工作區</span><select id="daily-workspace" aria-label="日線工作區"></select></label>
+            <label><span class="visually-hidden">日線區間</span><select id="daily-horizon" aria-label="日線區間">
+              <option value="1">1 交易日</option><option value="5">5 交易日</option><option value="20">20 交易日</option></select></label>
+          </div>
+        </header>
+        <div class="segment daily-switch" aria-label="日線頁籤">
+          <button type="button" data-daily-view="forecasts" aria-pressed="true">日線預測</button>
+          <button type="button" data-daily-view="backtests" aria-pressed="false">回測與基準</button>
+          <button type="button" data-daily-view="sources" aria-pressed="false">資料與操作</button>
+        </div>
+        <div id="daily-content" aria-live="polite"><p class="empty">等待日線研究資料</p></div>
+      </section>
+      <section class="panel paper-results" id="paper-results" aria-labelledby="paper-results-title">
+        <header class="panel-heading prediction-heading">
+          <div><h2 id="paper-results-title">當日預測結果</h2><p>查看三個目標的盤後結算與累計成績。</p></div>
+          <a class="paper-link" href="https://tw0050-research-lab.jaaack1203.chatgpt.site/#results">前往成果頁</a>
+        </header>
+      </section>
+      <footer class="footer"><span>0050 Predict</span><span>固定十檔訓練 · 完整成分股驗證</span></footer>
+    </main>
   </div>
-  <dialog id="stock-dialog" aria-labelledby="stock-dialog-title"><div class="dialog-top"><span class="eyebrow">STOCK RESEARCH</span><button class="icon-button" id="close-dialog" aria-label="關閉個股詳情">×</button></div><div id="stock-dialog-content"></div></dialog>
-  <div class="toast" id="toast" role="status" hidden></div>
 </body>
 </html>

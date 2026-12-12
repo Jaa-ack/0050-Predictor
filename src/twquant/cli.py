@@ -112,6 +112,27 @@ def parser():
     compare.add_argument("--config", type=Path)
     compare.add_argument("--events", type=Path)
     compare.add_argument("--holdout-dates", type=int, default=126)
+    screen = subs.add_parser('screen', help='離線篩選既有特徵JSON/CSV，保留通過、失敗與缺失原因；不訓練或下單')
+    screen.add_argument('metrics', type=Path)
+    screen.add_argument('--rules', type=Path, required=True)
+    screen.add_argument('--out', type=Path, help='完整結果JSON或CSV；不只匯出通過者')
+    study = subs.add_parser('skill-study', help='既有快照的A/B/C/D與純日線規則比較；不開封保留期、不更新正式模型')
+    study.add_argument('--config', type=Path)
+    study.add_argument('--rules', type=Path)
+    study.add_argument('--risk-limits', type=Path)
+    study.add_argument('--events', type=Path)
+    study.add_argument('--snapshot', help='既有PriceStore快照ID；預設最新，不取得新資料')
+    study.add_argument('--mode', choices=['postclose', 'preopen'], default='postclose')
+    study.add_argument('--holdout-dates', type=int, default=126)
+    study.add_argument('--out', type=Path, help='必須是尚未存在的獨立實驗目錄')
+    opening = subs.add_parser('opening-gap', help='驗證08:59預測正式開盤是否高於前收的固定任務')
+    opening.add_argument('--frame', type=Path, required=True, help='08:30盤前歷史特徵Parquet')
+    opening.add_argument('--calendar', type=Path, required=True, help='歷史交易日CSV')
+    opening.add_argument('--membership', type=Path, required=True, help='成分股名單快照JSON')
+    opening.add_argument('--events', type=Path, help='附首次可用時間的試撮、新聞或早盤因子CSV')
+    opening.add_argument('--source-fusion', action='store_true', help='一併比較按時序學習來源權重的模型')
+    opening.add_argument('--factor-study', action='store_true', help='同日格加入與移除來源，依逐檔門檻校準')
+    opening.add_argument('--out', type=Path, required=True, help='尚未建立的本機實驗目錄')
     direction = subs.add_parser('direction-search', help='巢狀時間比較方向模型，檢查固定十檔全部252種五檔組合；不開封保留期')
     direction.add_argument('--config', type=Path)
     direction.add_argument('--reference-run', type=Path,
@@ -145,13 +166,40 @@ def parser():
                            help='僅opening-proxy／opening-residual：依股票及日期固定的種子，預設17')
     direction.add_argument('--holdout-dates', type=int, default=126)
     direction.add_argument('--membership', type=Path, help='完整當期0050持股JSON快照；外部成分只作同模型測試')
-    direction.add_argument('--candidate-set', choices=['base', 'factor', 'market', 'exposure', 'path', 'sector', 'flow', 'margin', 'response', 'opening-proxy', 'opening-residual'], default='base',
-                           help='base八組；factor十組；market十六組；exposure二十四組；path三十組；sector三十六組；flow四十二組；margin四十八組；response五十四組；opening-proxy五組；opening-residual九組合成參考假設')
+    direction.add_argument('--candidate-set', choices=['base', 'factor', 'market', 'fusion', 'exposure', 'path', 'sector', 'flow', 'margin', 'response', 'similarity', 'opening-proxy', 'opening-residual'], default='base',
+                           help='base八組；factor十組；market十六組；fusion五組價格／美股／夜盤融合；exposure二十四組；path三十組；sector三十六組；flow四十二組；margin四十八組；response五十四組；similarity七組共享近鄰比較；opening-proxy五組；opening-residual九組合成參考假設')
     direction.add_argument('--selection-policy', choices=['worst_stock_accuracy', 'pooled_brier', 'worst_stock_brier'],
                            default='worst_stock_accuracy', help='Brier規則固定0.5門檻；只以校準期選模')
     simulation = subs.add_parser('direction-simulate', help='模擬假設資訊量、延遲及缺漏；合成結果不是真實預測證據')
     simulation.add_argument('--sessions', type=int, default=1200)
     simulation.add_argument('--seeds', default='17,29,43', help='保留所有指定種子的結果，不挑選幸運種子')
+    feasibility = subs.add_parser('direction-feasibility', help='離線估算完整50檔的條件式資訊需求；假設通過不代表實際百分之75')
+    feasibility.add_argument('--config', type=Path, required=True, help='明確的訊號強度、可得率、缺答案與全部模擬種子')
+    feasibility.add_argument('--out', type=Path, help='必須尚未存在的獨立設計評估目錄')
+    queue = subs.add_parser('direction-queue-study', help='離線共享委託簿過程比較；全部資料皆為未校準合成情境')
+    queue.add_argument('--config', type=Path, default=Path('configs/intraday_queue.json'))
+    queue.add_argument('--membership', type=Path, required=True)
+    queue.add_argument('--out', type=Path, required=True)
+    ceiling=subs.add_parser('direction-queue-ceiling',help='離線估計完整隱藏模擬狀態的方向上限；不產生可部署預測')
+    ceiling.add_argument('--config',type=Path,required=True)
+    ceiling.add_argument('--membership',type=Path,required=True)
+    ceiling.add_argument('--out',type=Path,required=True)
+    first=subs.add_parser('direction-first-change-study',help='獨立探索有期限的首次價格變動方向；不替代固定端點目標')
+    first.add_argument('--config',type=Path,required=True)
+    first.add_argument('--membership',type=Path,required=True)
+    first.add_argument('--out',type=Path,required=True)
+    queue_first=subs.add_parser('direction-queue-first-study',help='離散隊列、Poisson事件時鐘與發報後首次變價；離線合成研究')
+    queue_first.add_argument('--config',type=Path,required=True)
+    queue_first.add_argument('--membership',type=Path,required=True)
+    queue_first.add_argument('--out',type=Path,required=True)
+    trade_first=subs.add_parser('direction-trade-first-study',help='成交價首次變動及價差反彈基準；離線合成研究')
+    trade_first.add_argument('--config',type=Path,required=True)
+    trade_first.add_argument('--membership',type=Path,required=True)
+    trade_first.add_argument('--out',type=Path,required=True)
+    matching=subs.add_parser('direction-matching-study',help='逐價部分成交、動態價差與首次成交價變動；離線合成研究')
+    matching.add_argument('--config',type=Path,required=True)
+    matching.add_argument('--membership',type=Path,required=True)
+    matching.add_argument('--out',type=Path,required=True)
     f = subs.add_parser("predict", help="保存不可覆寫的1/5/20日預測")
     f.add_argument("--as-of", required=True)
     f.add_argument("--paper", action="store_true")
@@ -190,8 +238,15 @@ def parser():
     compare.add_argument('--right',choices=['finmind','fugle','fubon'],required=True)
     c = subs.add_parser("calendar", help="匯入已核實的交易所開休市日曆供盤前預測使用")
     c.add_argument("--csv", type=Path, required=True)
-    web = subs.add_parser("serve", help="啟動本機研究工作台與固定任務操作")
+    current = subs.add_parser("serve", help="啟動本機四期限開盤成果頁")
+    current.add_argument("--port", type=int, default=8000)
+    current.add_argument("--site-dir", type=Path, default=Path("site"))
+    current.add_argument("--extra-root", type=Path, action="append", default=[],
+                         help="額外併入顯示的策略執行目錄（例如 V2、V3 runtime 目錄）")
+    web = subs.add_parser("serve-archive", help="開啟既有研究封存工作台")
     web.add_argument("--port", type=int, default=8000)
+    web.add_argument('--opening-study', type=Path, help='本機 08:59 歷史模型研究目錄')
+    web.add_argument('--opening-capture', type=Path, help='本機的私人試撮收件及期末評估目錄')
     export_web=subs.add_parser('export-web',help='匯出僅含合成研究資料的安全靜態網頁')
     export_web.add_argument('--out',type=Path,required=True)
     return p
@@ -199,8 +254,106 @@ def parser():
 
 def execute(args):
     from .data import PriceStore
-    default_root = {'demo': 'artifacts/demo', 'direction-simulate': 'artifacts/direction-synthetic'}
+    default_root = {'demo': 'artifacts/demo', 'direction-simulate': 'artifacts/direction-synthetic',
+                    'direction-feasibility': 'artifacts/direction-feasibility'}
     root = args.root or Path(default_root.get(args.command, 'artifacts/real'))
+    if args.command=='direction-matching-study':
+        from .queue_first_study import run_matching_study
+        report=run_matching_study(json.loads(args.config.read_text()),args.membership,args.out)
+        return dict(report=str(args.out/'report.json'),evidence_kind=report['evidence_kind'],experiments=len(report['experiments']),
+                    models_trained=report['models_trained'],target_scope_confirmed=True,target_feasibility_established=False)
+    if args.command=='direction-trade-first-study':
+        from .queue_first_study import run_trade_first_study
+        report=run_trade_first_study(json.loads(args.config.read_text()),args.membership,args.out)
+        return dict(report=str(args.out/'report.json'),evidence_kind=report['evidence_kind'],experiments=len(report['experiments']),
+                    models_trained=report['models_trained'],target_scope_confirmed=True,target_feasibility_established=False)
+    if args.command=='direction-queue-first-study':
+        from .queue_first_study import run_queue_first_study
+        report=run_queue_first_study(json.loads(args.config.read_text()),args.membership,args.out)
+        return dict(report=str(args.out/'report.json'),evidence_kind=report['evidence_kind'],experiments=len(report['experiments']),
+                    models_trained=report['models_trained'],target_scope_confirmed=True,target_feasibility_established=False)
+    if args.command=='direction-first-change-study':
+        from .first_change_study import run_first_change_study
+        report=run_first_change_study(json.loads(args.config.read_text()),args.membership,args.out)
+        return dict(report=str(args.out/'report.json'),evidence_kind=report['evidence_kind'],
+                    experiments=len(report['experiments']),models_trained=report['models_trained'],target_scope_confirmed=True,target_feasibility_established=False)
+    if args.command=='direction-queue-ceiling':
+        from .queue_ceiling import run_queue_ceiling
+        report=run_queue_ceiling(json.loads(args.config.read_text()),args.membership,args.out)
+        return dict(report=str(args.out/'report.json'),evidence_kind=report['evidence_kind'],
+                    experiments=len(report['experiments']),models_trained=0,forecast_produced=False,
+                    target_feasibility_established=False)
+    if args.command == 'direction-queue-study':
+        from .intraday_queue_study import run_queue_study
+        report=run_queue_study(json.loads(args.config.read_text()),args.membership,args.out)
+        return dict(report=str(args.out/'report.json'),evidence_kind=report['evidence_kind'],
+                    experiments=len(report['experiments']),models_trained=report['models_trained'],
+                    real_world_target_verified=False,unconditional_75_expectation_supported=False)
+    if args.command == 'direction-feasibility':
+        from .direction_feasibility import assess_feasibility
+        from .workflows import source_digest
+        from uuid import uuid4
+        output = args.out or root / uuid4().hex
+        if output.exists():
+            raise ValueError('Feasibility requires a fresh output directory')
+        body = args.config.read_bytes()
+        assumptions = json.loads(body)
+        report = assess_feasibility(assumptions)
+        protocol = dict(assumptions=assumptions, assumptions_sha256=hashlib.sha256(body).hexdigest(),
+                        source_sha256=source_digest(), evidence_kind='synthetic_assumptions',
+                        real_world_target_verified=False)
+        write_json(output / 'protocol.json', protocol)
+        write_json(output / 'report.json', report)
+        return dict(report=str(output / 'report.json'), evidence_kind=report['evidence_kind'],
+                    real_world_target_verified=False, unconditional_75_expectation_supported=False,
+                    scenarios=[dict(name=r['name'], expected=r['expected']['worst_five_accuracy'],
+                                    conditional_target_met=r['expected_target_met_under_assumptions'])
+                               for r in report['scenarios']])
+    if args.command == 'screen':
+        from .skill_screener import load_metrics, screen
+        results = screen(load_metrics(args.metrics), json.loads(args.rules.read_text(encoding='utf-8')))
+        if args.out:
+            if args.out.suffix.lower() == '.json':
+                write_json(args.out, results)
+            elif args.out.suffix.lower() == '.csv':
+                import pandas as pd
+                args.out.parent.mkdir(parents=True, exist_ok=True)
+                rows = [dict(r, checks=json.dumps(r['checks'], ensure_ascii=False),
+                             rank_parts=json.dumps(r['rank_parts']), rank_gaps=json.dumps(r['rank_gaps'])) for r in results]
+                pd.DataFrame(rows, columns=['ticker', 'passed', 'checks', 'score', 'rank_parts', 'rank_gaps']).to_csv(args.out, index=False)
+            else:
+                raise ValueError('Screen output must use .json or .csv')
+        return dict(total=len(results), passed=sum(r['passed'] for r in results), results=results)
+    if args.command == 'opening-gap':
+        from .opening_gap import run_opening_gap
+        report = run_opening_gap(args.frame, args.calendar, args.membership, args.out, event_path=args.events,
+                                 source_fusion=args.source_fusion, factor_study=args.factor_study)
+        return dict(task=report['task'], report=str(args.out / 'report.json'),
+                    evidence_kind=report['evidence_kind'],
+                    development=report['development']['complete_denominator'],
+                    final=report['final']['complete_denominator'],
+                    real_world_target_verified=report['real_world_target_verified'])
+    if args.command == 'skill-study':
+        from .skill_integration import compare_skill_modules
+        from .skill_risk import RiskLimits
+        from .workflows import load_events
+        from uuid import uuid4
+        rules = json.loads(args.rules.read_text(encoding='utf-8')) if args.rules else None
+        risk = None
+        if args.risk_limits:
+            values = json.loads(args.risk_limits.read_text(encoding='utf-8'))
+            if not isinstance(values, dict) or set(values) - {f.name for f in fields(RiskLimits)}:
+                raise ValueError('Unknown risk limit configuration')
+            risk = RiskLimits(**values)
+        output = args.out or root / 'skill-studies' / uuid4().hex
+        if output.exists():
+            raise ValueError('Skill study requires a fresh output directory')
+        report = compare_skill_modules(PriceStore(root / 'data').read_prices(args.snapshot), config_from(args.config),
+            external=load_events(args.events), rule_spec=rules, risk_limits=risk,
+            mode=args.mode, holdout_dates=args.holdout_dates, output=output)
+        return dict(report=str(output / 'report.json'), data_kind=report['data_kind'],
+                    holdout_opened=False, variants=list(report['variants']),
+                    paired_brier_B_minus_A=report['paired_brier_B_minus_A'])
     if args.command=='export-web':
         from .web_export import export_dashboard
         return export_dashboard(root,args.out)
@@ -272,7 +425,7 @@ def execute(args):
         return dict(selected_profile=result["selected_profile"], scores=result["scores"], holdout_opened=False)
     if args.command in {'direction-search', 'direction-simulate'}:
         import uuid
-        from .direction import DEFAULT_CANDIDATES, FACTOR_CANDIDATES, MARKET_CANDIDATES, EXPOSURE_CANDIDATES, PATH_CANDIDATES, SECTOR_CANDIDATES, FLOW_CANDIDATES, MARGIN_CANDIDATES, RESPONSE_CANDIDATES, OPENING_CANDIDATES, OPENING_RESIDUAL_CANDIDATES, search_direction_models, simulate_information_scenarios
+        from .direction import DEFAULT_CANDIDATES, FACTOR_CANDIDATES, MARKET_CANDIDATES, FUSION_CANDIDATES, EXPOSURE_CANDIDATES, PATH_CANDIDATES, SECTOR_CANDIDATES, FLOW_CANDIDATES, MARGIN_CANDIDATES, RESPONSE_CANDIDATES, SIMILARITY_CANDIDATES, OPENING_CANDIDATES, OPENING_RESIDUAL_CANDIDATES, search_direction_models, simulate_information_scenarios
         from .direction_audit import load_membership_snapshot
         from .features import build_features
         from .workflows import data_kind, load_events
@@ -288,18 +441,18 @@ def execute(args):
         if args.taifex_exposure and not args.taifex_history:
             raise ValueError('--taifex-exposure requires --taifex-history')
         opening_proxy = args.candidate_set in {'opening-proxy', 'opening-residual'}
-        if args.candidate_set in {'margin','response'} and args.mode != 'preopen':
-            raise ValueError('margin/response requires --mode preopen for its21:00 receipt contract')
+        if args.candidate_set in {'margin','response','similarity'} and args.mode != 'preopen':
+            raise ValueError('margin/response/similarity requires --mode preopen for its21:00 receipt contract')
         if opening_proxy and args.mode != 'preopen':
             raise ValueError('Opening proxy studies require --mode preopen and are always synthetic')
         if not opening_proxy and any(v is not None for v in (args.opening_noise_bps, args.opening_missing_fraction, args.opening_seed)):
             raise ValueError('Opening simulation options require --candidate-set opening-proxy or opening-residual')
-        if (args.candidate_set in {'sector', 'flow', 'margin', 'response', 'opening-proxy', 'opening-residual'}) != bool(args.sector_history):
-            raise ValueError('--sector-history is required only with sector, flow, margin or an opening study')
-        if (args.candidate_set in {'flow', 'margin', 'response', 'opening-proxy', 'opening-residual'}) != bool(args.flow_history):
-            raise ValueError('--flow-history is required only with flow, margin or an opening study')
-        if (args.candidate_set in {'margin','response'}) != bool(args.margin_history):
-            raise ValueError('--margin-history is required only with --candidate-set margin or response')
+        if (args.candidate_set in {'sector', 'flow', 'margin', 'response', 'similarity', 'opening-proxy', 'opening-residual'}) != bool(args.sector_history):
+            raise ValueError('--sector-history is required only with sector, flow, margin, response, similarity or an opening study')
+        if (args.candidate_set in {'flow', 'margin', 'response', 'similarity', 'opening-proxy', 'opening-residual'}) != bool(args.flow_history):
+            raise ValueError('--flow-history is required only with flow, margin, response, similarity or an opening study')
+        if (args.candidate_set in {'margin','response','similarity'}) != bool(args.margin_history):
+            raise ValueError('--margin-history is required only with --candidate-set margin, response or similarity')
         store = PriceStore(root / 'data')
         membership = load_membership_snapshot(args.membership) if args.membership else None
         config = config_from(args.config)
@@ -341,7 +494,7 @@ def execute(args):
         if args.taifex_exposure:
             from .taifex_exposure import add_taifex_exposure_features
             frame = add_taifex_exposure_features(frame, history)
-        price_path = args.candidate_set in {'path', 'sector', 'flow', 'margin', 'response', 'opening-proxy', 'opening-residual'}
+        price_path = args.candidate_set in {'path', 'sector', 'flow', 'margin', 'response', 'similarity', 'opening-proxy', 'opening-residual'}
         if price_path:
             from .price_path import add_price_path_features
             frame = add_price_path_features(frame)
@@ -368,7 +521,7 @@ def execute(args):
             margin_sha = hashlib.sha256(margin_bytes).hexdigest()
             margin_sources = sorted(margin_history.source.unique().tolist())
             if data_kind(margin_history) == 'synthetic': kind = 'synthetic'
-        if args.candidate_set=='response':
+        if args.candidate_set in {'response','similarity'}:
             from .sector_response import add_sector_response_features
             frame=add_sector_response_features(frame)
         if opening_proxy:
@@ -407,9 +560,9 @@ def execute(args):
         result = search_direction_models(frame, config,
             holdout_dates=args.holdout_dates, evidence_kind=kind, output=folder,
             candidates={'base': DEFAULT_CANDIDATES, 'factor': FACTOR_CANDIDATES,
-                        'market': MARKET_CANDIDATES, 'exposure': EXPOSURE_CANDIDATES,
+                        'market': MARKET_CANDIDATES, 'fusion': FUSION_CANDIDATES, 'exposure': EXPOSURE_CANDIDATES,
                         'path': PATH_CANDIDATES, 'sector': SECTOR_CANDIDATES,
-                        'flow': FLOW_CANDIDATES, 'margin': MARGIN_CANDIDATES, 'response': RESPONSE_CANDIDATES, 'opening-proxy': OPENING_CANDIDATES,
+                        'flow': FLOW_CANDIDATES, 'margin': MARGIN_CANDIDATES, 'response': RESPONSE_CANDIDATES, 'similarity': SIMILARITY_CANDIDATES, 'opening-proxy': OPENING_CANDIDATES,
                         'opening-residual': OPENING_RESIDUAL_CANDIDATES}[args.candidate_set],
             selection_policy=args.selection_policy, mode=args.mode,
             constituents=membership['tickers'] if membership is not None else None,
@@ -479,11 +632,25 @@ def execute(args):
         return dict(root=str(root.resolve()), report=report, monitoring=ledger_for(root).monitoring())
     if args.command == "serve":
         import uvicorn
+        from .horizon_web import create_horizon_app
+        uvicorn.run(create_horizon_app(args.root or Path('artifacts/opening-paper'), args.site_dir,
+                                       extra_roots=args.extra_root),
+                    host='127.0.0.1', port=args.port)
+        return None
+    if args.command == "serve-archive":
+        import uvicorn
         from .api import create_app
         workspaces={'demo':Path('artifacts/demo'),'real':Path('artifacts/real')}
         if root.resolve() not in {p.resolve() for p in workspaces.values()}:
             workspaces['current']=root
-        uvicorn.run(create_app(root,workspaces=workspaces,enable_actions=True), host="127.0.0.1", port=args.port)
+        opening_study = args.opening_study
+        if opening_study is None:
+            candidates = [path for path in root.parent.glob('opening-gap-*')
+                          if (path / 'report.json').is_file() and (path / 'predictions.parquet').is_file()]
+            opening_study = max(candidates, key=lambda path: (path / 'report.json').stat().st_mtime_ns, default=None)
+        capture = args.opening_capture or root.parent / 'opening-capture'
+        uvicorn.run(create_app(root,workspaces=workspaces,enable_actions=True,
+                               opening_study=opening_study,opening_capture=capture), host="127.0.0.1", port=args.port)
         return None
 
 
@@ -491,7 +658,7 @@ def main(argv=None):
     args = parser().parse_args(argv)
     credentials=None
     try:
-        if not (args.command=='secrets' and args.secret_command=='init'):
+        if args.command not in {'opening-gap','direction-feasibility','direction-queue-study','direction-queue-ceiling','direction-first-change-study','direction-queue-first-study','direction-trade-first-study','direction-matching-study'} and not (args.command=='secrets' and args.secret_command=='init'):
             credentials=load_dotenv()
         result = execute(args)
         if result is not None:

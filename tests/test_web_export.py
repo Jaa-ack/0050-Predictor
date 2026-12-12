@@ -37,6 +37,27 @@ def test_export_contains_only_synthetic_data_and_never_live_configuration(tmp_pa
     assert not list(output.rglob('*.joblib'))
     assert (output/'data'/'prices-2330.json').is_file()
     assert json.loads((output/'data'/'jobs.json').read_text())['jobs']==[]
+    opening=json.loads((output/'data'/'opening.json').read_text())
+    assert opening['history']['evidence']==opening['week']['evidence']=='synthetic'
+    assert opening['history']['historical_inputs']['other']==[
+        'f_flow_foreign_imbalance', 'f_flow_foreign_mean5', 'f_flow_trust_imbalance',
+        'f_margin_finance_utilization', 'f_margin_short_utilization', 'f_ext_fred_VIXCLS',
+        'f_ext_fred_DEXTAUS', 'f_ext_fred_DGS10']
+    assert 'other' not in opening['history']['diagnostics']
+    assert 'historical_inputs' not in opening['week']
+    assert opening['repair']['evidence'] == 'synthetic'
+    comparison = opening['comparisons'][opening['repair']['date']]
+    assert comparison['repair']['expected'] == comparison['original']['expected'] == 50
+    assert len({comparison[method]['correct'] for method in ('original', 'trial', 'repair')}) == 3
+    assert opening['paired_window']['sessions'] >= 2
+    assert set(opening['paired_window']['worst_five']) == {'original', 'trial', 'repair'}
+    assert set(comparison['repair_diagnostics']) == {'trial_gap'}
+    assert all(row['probability'] is None for row in opening['rows']['repair'][opening['repair']['date']])
+    assert all(sum(row['constituent'] for row in rows)==50 for view in opening['rows'].values() for rows in view.values())
+    assert all(sum(row['transfer'] for row in rows)==5 for rows in opening['rows']['history'].values())
+    assert not (output/'legacy.html').exists()
+    assert (output/'assets/flow.js').is_file()
+    assert (output/'assets/daily.js').is_file()
 
 
 def test_export_rejects_real_prices_even_if_report_is_mislabeled(tmp_path):

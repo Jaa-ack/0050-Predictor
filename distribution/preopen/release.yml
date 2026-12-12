@@ -1,0 +1,47 @@
+name: Build native packages
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release containing model-weights.zip
+        required: true
+        default: v1.0.2
+permissions:
+  contents: read
+jobs:
+  build:
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            package: 0050-preopen-macos-arm64
+          - runner: macos-15-intel
+            package: 0050-preopen-macos-x64
+          - runner: windows-2025
+            package: 0050-preopen-windows-x64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.tag }}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.14'
+      - name: Install build environment
+        run: python -m pip install ".[build]"
+      - name: Get checksum-pinned weights
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        shell: bash
+        run: gh release download "$RELEASE_TAG" --pattern model-weights.zip
+      - name: Build and verify inference and local website
+        run: python build_release.py --weights model-weights.zip --name ${{ matrix.package }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.package }}
+          path: dist/${{ matrix.package }}.*
+          if-no-files-found: error

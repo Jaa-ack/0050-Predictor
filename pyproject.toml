@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "twquant-0050"
 version = "0.2.0"
 description = "Point-in-time Taiwan equity research, walk-forward validation and daily paper forecasts"
+license-files = ["docs/licenses/TRADER_SKILLS_MIT.txt"]
 requires-python = ">=3.11"
 dependencies = [
   "numpy>=2.2,<3", "pandas>=2.2,<4", "scipy>=1.15,<2",
@@ -17,6 +18,8 @@ dependencies = [
 dev = ["pytest>=8,<10", "httpx>=0.28,<1"]
 publish = ["pre-commit>=4,<5", "build>=1.2,<2"]
 lightgbm = ["lightgbm>=4.6,<5"]
+horizon-research = ["lightgbm>=4.7,<5", "catboost>=1.2.10,<2", "arch>=9,<10", "ngboost>=0.5,<1"]
+cloud = ["wsaccel==0.6.7; sys_platform == 'linux' and platform_python_implementation == 'CPython' and python_version < '3.14'", "pysqlite3==0.6.2; sys_platform == 'linux' and platform_python_implementation == 'CPython' and python_version < '3.14'", "orjson==3.13.0; sys_platform == 'linux' and platform_python_implementation == 'CPython' and python_version < '3.14'"]
 
 [project.scripts]
 twquant = "twquant.cli:main"
